@@ -1673,20 +1673,20 @@
     }
   }
 
-  // Shared circular stadium geometry & strict inside-boundary helper
+  // Shared circular stadium geometry — fills mobile screen lushly with balanced pitch proportions!
   function getGroundGeom(W, H) {
     const m = W / 2;
-    const ms = Math.min(1, Math.max(0.68, W / 420));
-    const standH = H * 0.06;
-    const playTop = Math.max(standH + 16, H * (W < 520 ? 0.195 : 0.175));
-    const playBot = H * (W < 520 ? 0.855 : 0.865);
+    const ms = Math.min(1.08, Math.max(0.76, W / 390));
+    const standH = H * 0.055;
+    const playTop = Math.max(standH + 10, H * (W < 520 ? 0.17 : 0.165));
+    const playBot = H * (W < 520 ? 0.875 : 0.87);
     const bCenterY = (playTop + playBot) / 2;
-    const bRx = W * 0.455;
-    const bRy = Math.min((playBot - playTop) * 0.485, W * 0.66);
-    const hitY = bCenterY + bRy * 0.56;
-    const bowlerRelY = bCenterY - bRy * 0.56;
+    const bRx = W * 0.485;
+    const bRy = Math.min((playBot - playTop) * 0.495, W * 0.78);
+    const hitY = bCenterY + bRy * 0.48;
+    const bowlerRelY = bCenterY - bRy * 0.48;
     const topCreaseY = bowlerRelY + 6;
-    const pitchW = Math.min(108, bRx * 0.44);
+    const pitchW = Math.min(126, bRx * 0.50);
     return { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
   }
 
@@ -2675,8 +2675,8 @@
         }
       }
       const fColor = bowlingTeam().color || '#1d4ed8';
-      drawPerson(fx, fy + 10 * ms, {
-        shirt: fColor, scale: 0.66 * ms,
+      drawPerson(fx, fy + 12 * ms, {
+        shirt: fColor, scale: 0.78 * ms,
         bob: runAnim ? Math.abs(Math.sin(runAnim)) * -2 : Math.sin(now * 0.004 + i) * 0.9,
         run: runAnim,
         armAngle: runPlay && i === runPlay.fieldIdx && runPlay.phase === 'throw' ? -1.4 : (runAnim ? Math.sin(runAnim) * 0.8 : 0),
@@ -2691,8 +2691,8 @@
     const curBowlName = (bowlingTeam().players[curBowlIdx] || {}).name || 'Bowler';
     const bowlRun = state === 'ball' && deliv ? Math.min(1, (now - deliv.t0) / 260) : 0;
     const armSpin = state === 'ball' && deliv ? Math.min(Math.PI * 2, ((now - deliv.t0) / 260) * Math.PI * 2) : -0.3;
-    drawPerson(m - 28 * ms, bowlerRelY - 12 * ms + 18 * ms * bowlRun, {
-      shirt: fKitColor, scale: 0.78 * ms,
+    drawPerson(m - 32 * ms, bowlerRelY - 10 * ms + 18 * ms * bowlRun, {
+      shirt: fKitColor, scale: 0.88 * ms,
       run: bowlRun > 0 && bowlRun < 1 ? now * 0.03 : 0,
       armAngle: -armSpin,
       num: curBowlIdx + 1,
@@ -2701,20 +2701,20 @@
     });
 
     // Far stumps
-    drawStumps(m, bowlerRelY - 6 * ms, 16 * ms, 8 * ms, 0);
+    drawStumps(m, bowlerRelY - 4 * ms, 18 * ms, 9 * ms, 0);
 
     // Near stumps (with cartwheel animation on bowled!)
     const fallP = bowledAnim ? Math.min(1, (now - bowledAnim.t) / 480) : 0;
-    drawStumps(m, hitY + bRy * 0.16, 25 * ms, 11 * ms, fallP);
+    drawStumps(m, hitY + bRy * 0.16, 28 * ms, 12 * ms, fallP);
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(m - 30 * ms, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
+    drawPerson(m - 34 * ms, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.90 * ms, crouch: !wkCatching, num: 'WK' });
 
     // Compute live Striker & Runner (Non-Striker) positions between the two creases!
     const botCreaseY = hitY + 12 * ms;
-    let batX = m + 38 * ms, batY = botCreaseY, batRun = 0, batScale = 0.98 * ms;
-    let runX = m + 28 * ms, runY = topCreaseY + 6 * ms, runRun = 0, runScale = 0.78 * ms;
+    let batX = m + 42 * ms, batY = botCreaseY, batRun = 0, batScale = 1.12 * ms;
+    let runX = m + 32 * ms, runY = topCreaseY + 6 * ms, runRun = 0, runScale = 0.88 * ms;
     let batIsRunning = false;
 
     if (runPlay && state === 'running') {
@@ -2729,8 +2729,8 @@
         runY = botCreaseY + (topCreaseY - botCreaseY) * tTop;
         batX = m + (28 + (1 - tBot) * 10) * ms;
         runX = m + (-26 + tTop * 4) * ms;
-        batScale = (0.98 - tBot * 0.20) * ms;
-        runScale = (0.98 - tTop * 0.20) * ms;
+        batScale = (1.12 - tBot * 0.24) * ms;
+        runScale = (1.12 - tTop * 0.24) * ms;
         batRun = now * 0.036;
         runRun = now * 0.036 + 1.4;
         batIsRunning = true;
@@ -2757,8 +2757,8 @@
         runY = botCreaseY + (topCreaseY - botCreaseY) * tTop;
         batX = m + (28 + (1 - tBot) * 10) * ms;
         runX = m + (-26 + tTop * 4) * ms;
-        batScale = (0.98 - tBot * 0.20) * ms;
-        runScale = (0.98 - tTop * 0.20) * ms;
+        batScale = (1.12 - tBot * 0.24) * ms;
+        runScale = (1.12 - tTop * 0.24) * ms;
       }
 
       // Hard anti-hang safety ceiling on runPlay (e.g., if tab slept)
@@ -2823,30 +2823,29 @@
       labelAccent: '#e2e8f0'
     });
 
-    // Batter (Striker) at crease
+    // Batter (Striker) at crease (name tag drawn AFTER bat so bat NEVER covers it!)
     const batName = (batCard[strikerIdx] || {}).name || '';
     const swingAge = now - swingAt;
     const isSwinging = !batIsRunning && swingAge < 290;
     const swingProg = isSwinging ? swingAge / 290 : 0;
     const batAngle = isSwinging
-      ? -0.45 + Math.sin(Math.min(1, swingProg * 1.4) * Math.PI * 0.5) * 2.55
-      : -0.42 + Math.sin(now * 0.004) * 0.04;
+      ? -0.42 + Math.sin(Math.min(1, swingProg * 1.4) * Math.PI * 0.5) * 2.55
+      : -0.22 + Math.sin(now * 0.004) * 0.03;
 
-    drawPerson(batX, batY + (batIsRunning ? 0 : 4), {
+    const strikerY = batY + (batIsRunning ? 0 : 4);
+    drawPerson(batX, strikerY, {
       shirt: bKitColor, pads: true, helmet: true, scale: batScale,
       bob: batRun ? Math.abs(Math.sin(batRun)) * -2 : Math.sin(now * 0.005) * 0.8,
       run: batRun,
       armAngle: isSwinging ? -0.9 : (batRun ? Math.sin(batRun) * 0.7 : 0.2),
-      num: strikerIdx + 1,
-      label: batName ? batName.replace(/\s*\(C\)$/, '') + '*' : '',
-      labelAccent: '#fde68a'
+      num: strikerIdx + 1
     });
 
     // Wooden cricket bat + swing arc blur (hidden while holding down in sprint pose)
     if (!batIsRunning) {
       g.save();
-      g.translate(m + 26 * ms, hitY - 6 * ms);
-      g.scale(0.88 * ms, 0.88 * ms);
+      g.translate(m + 24 * ms, hitY - 4 * ms);
+      g.scale(0.92 * ms, 0.92 * ms);
       if (isSwinging && swingProg < 0.7) {
         g.save();
         g.strokeStyle = `rgba(255,255,255,${(1 - swingProg / 0.7) * 0.45})`;
@@ -2875,6 +2874,11 @@
       g.fillStyle = 'rgba(255,255,255,0.28)';
       g.fillRect(-1.2, 7, 2.4, 38);
       g.restore();
+    }
+
+    // Draw striker name tag ON TOP of bat so it's always 100% readable!
+    if (batName) {
+      drawNameTag(batX + 2 * ms, strikerY + 7 * batScale, batName.replace(/\s*\(C\)$/, '') + '*', '#fde68a');
     }
 
     // 7. Live bowled ball with realistic bounce & swing curve!
