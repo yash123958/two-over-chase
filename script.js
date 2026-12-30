@@ -2107,9 +2107,58 @@
   function getCanvasW() { return _cw; }
   function getCanvasH() { return _ch; }
 
-  // ---------- CANVAS RENDERER ----------
+  // ---------- CANVAS RENDERER (Realistic Broadcast Players & Circular Stadium) ----------
+  function shadeHex(hex, amt) {
+    const clean = (hex || '#2563eb').replace('#', '');
+    if (clean.length !== 6) return hex;
+    const num = parseInt(clean, 16);
+    const r = Math.max(0, Math.min(255, ((num >> 16) & 255) + amt));
+    const gr = Math.max(0, Math.min(255, ((num >> 8) & 255) + amt));
+    const b = Math.max(0, Math.min(255, (num & 255) + amt));
+    return `rgb(${r},${gr},${b})`;
+  }
+
+  function drawNameTag(x, y, text, accent = '#fde68a') {
+    if (!text) return;
+    const short = text.replace(/\s*\(C\)$/, '').split(' ').slice(-1)[0].slice(0, 10);
+    g.save();
+    g.font = '800 9.5px Inter, system-ui, sans-serif';
+    const tw = g.measureText(short).width;
+    const pw = tw + 10, ph = 14;
+    g.fillStyle = 'rgba(6, 13, 24, 0.78)';
+    g.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.roundRect(x - pw / 2, y, pw, ph, 7);
+    g.fill();
+    g.stroke();
+    g.fillStyle = accent;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(short, x, y + ph / 2 + 0.5);
+    g.restore();
+  }
+
   function drawPerson(x, y, opts) {
-    const { shirt, pants = '#f1f5f9', pads = false, helmet = false, scale = 1.08, bob = 0, run = 0, armAngle = 0, crouch = false } = opts;
+    const {
+      shirt = '#2563eb',
+      pants = '#f1f5f9',
+      pads = false,
+      helmet = false,
+      scale = 1.08,
+      bob = 0,
+      run = 0,
+      armAngle = 0,
+      crouch = false,
+      wk = false,
+      num = '',
+      label = '',
+      labelAccent = '#fde68a'
+    } = opts;
+
+    const shirtDark = shadeHex(shirt, -44);
+    const shirtLite = shadeHex(shirt, 36);
+
     g.save();
     g.translate(x, y + bob);
     g.scale(scale, scale);
@@ -2124,61 +2173,180 @@
       g.fillStyle = col; g.beginPath(); g.ellipse(a, b, rx, ry, 0, 0, Math.PI * 2); g.fill();
     };
 
-    // Ground shadow
-    oval(0, 2, 13, 4.2, 'rgba(0,0,0,0.34)');
+    // Realistic angled stadium floodlight shadow
+    oval(4, 2.5, 14, 4.4, 'rgba(0,0,0,0.38)');
+    oval(1, 2, 10, 3.0, 'rgba(0,0,0,0.22)');
 
-    const bodyShift = crouch ? 5 : 0;
-    const legSwing = Math.sin(run) * 4;
-    // Legs
+    const bs = crouch ? 6 : 0;
+    const legSwing = Math.sin(run) * 5;
+    const kneeBend = crouch ? 2.8 : 0;
+
+    // Articulated Legs + Sculpted Batting Pads + Spiked Shoes
     [-1, 1].forEach(s => {
-      const fx = s * 5.5 + s * legSwing;
-      seg(s * 4, -15 + bodyShift, fx, -2, pants, 5.5);
+      const hipX = s * 4.4;
+      const hipY = -15 + bs;
+      const kneeX = s * (5.2 + kneeBend) + s * legSwing * 0.45;
+      const kneeY = -8 + bs * 0.65;
+      const footX = s * (5.6 + kneeBend * 0.4) + s * legSwing;
+      const footY = -1.5;
+
+      // Cricket trousers with subtle shading
+      seg(hipX, hipY, kneeX, kneeY, pants, 6.4);
+      seg(kneeX, kneeY, footX, footY, '#e2e8f0', 5.8);
+      seg(hipX + s * 0.8, hipY, kneeX + s * 0.8, kneeY, 'rgba(0,0,0,0.1)', 1.2);
+
+      // Padded Batting / WK leg guards with knee rolls & straps
       if (pads) {
-        seg(s * 4.5, -12 + bodyShift, fx, -2, '#f8fafc', 7.5);
-        seg(s * 4.5, -7 + bodyShift, fx, -7 + bodyShift, '#94a3b8', 1.6);
+        seg(kneeX, kneeY - 4.5, footX, footY - 1, '#f8fafc', 8.2);
+        // Subtle vertical ridge
+        seg(kneeX, kneeY - 4, footX, footY - 1.5, '#e2e8f0', 2);
+        // Horizontal knee-roll contour & strap lines
+        seg(kneeX - 3.2, kneeY - 1.5, kneeX + 3.2, kneeY - 1.5, '#94a3b8', 1.1);
+        seg(kneeX - 3.2, kneeY + 1.2, kneeX + 3.2, kneeY + 1.2, '#64748b', 1.1);
+        seg(footX - 3.1, footY - 3.6, footX + 3.1, footY - 3.6, shirt, 1.3);
       }
-      oval(fx + s * 1, 0, 4, 2.4, '#1e293b');
+
+      // White athletic cricket shoes with team-color heel trim
+      oval(footX + s * 1.1, 0, 4.4, 2.6, '#f8fafc');
+      oval(footX + s * 1.1, 0.7, 4.0, 1.4, '#1e293b');
+      oval(footX - s * 1.2, -0.2, 1.8, 1.4, shirt);
     });
 
-    // Arms
-    seg(-7, -28 + bodyShift, -12, -17 + bodyShift + Math.sin(armAngle) * 5, shirt, 4.6);
-    oval(-12, -16 + bodyShift + Math.sin(armAngle) * 5, 2.8, 2.8, pads ? '#f8fafc' : '#c68a5e');
+    // Left Arm (sleeve + forearm + glove/hand)
+    const lElbowX = -11.5, lElbowY = -22 + bs + Math.sin(armAngle) * 2.5;
+    const lHandX = -13.5, lHandY = -15.5 + bs + Math.sin(armAngle) * 5;
+    seg(-7.5, -30 + bs, lElbowX, lElbowY, shirt, 5.4);
+    seg(lElbowX, lElbowY, lHandX, lHandY, '#c68a5e', 4.1);
+    if (pads || wk) {
+      oval(lHandX, lHandY, 3.1, 3.1, '#f8fafc');
+      oval(lHandX, lHandY - 1.3, 2.2, 1.2, shirt);
+    } else {
+      oval(lHandX, lHandY, 2.6, 2.6, '#c68a5e');
+    }
 
+    // Right Arm (articulated swing / bowl / throw)
     g.save();
-    g.translate(7, -28 + bodyShift);
+    g.translate(7.5, -30 + bs);
     g.rotate(armAngle);
-    seg(0, 0, 6, 11, shirt, 4.6);
-    oval(6, 12, 2.8, 2.8, pads ? '#f8fafc' : '#c68a5e');
-    g.restore();
-
-    // Torso
-    g.fillStyle = shirt;
-    g.beginPath();
-    g.roundRect(-8.5, -33 + bodyShift, 17, 19, 5);
-    g.fill();
-    // Accent stripe
-    g.fillStyle = '#fbbf24';
-    g.fillRect(-8.5, -24 + bodyShift, 17, 2.6);
-    g.fillStyle = 'rgba(255,255,255,0.22)';
-    g.fillRect(-6, -31 + bodyShift, 4, 14);
-
-    // Head
-    oval(0, -39 + bodyShift, 6.2, 6.6, '#c68a5e');
-    oval(-2.2, -39 + bodyShift, 1, 1.1, '#0f172a');
-    oval(2.2, -39 + bodyShift, 1, 1.1, '#0f172a');
-
-    // Cap or Helmet
-    g.fillStyle = helmet ? '#1e293b' : shirt;
-    g.beginPath();
-    g.arc(0, -40.5 + bodyShift, 7.6, Math.PI, 0);
-    g.fill();
-    g.fillRect(-8.6, -41.5 + bodyShift, 17.2, 2.6);
-    if (helmet) {
-      g.strokeStyle = '#cbd5e1'; g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(-5.8, -37 + bodyShift); g.lineTo(5.8, -37 + bodyShift); g.stroke();
-      g.beginPath(); g.moveTo(-4.8, -34.2 + bodyShift); g.lineTo(4.8, -34.2 + bodyShift); g.stroke();
+    seg(0, 0, 4.2, 7.5, shirt, 5.4);
+    seg(4.2, 7.5, 6.2, 14.2, '#c68a5e', 4.1);
+    if (pads || wk) {
+      oval(6.2, 14.8, 3.2, 3.2, '#f8fafc');
+      oval(5.8, 13.4, 2.2, 1.2, shirt);
+    } else {
+      oval(6.2, 14.8, 2.6, 2.6, '#c68a5e');
     }
     g.restore();
+
+    // Sculpted Athletic Torso (gradient jersey, collar, side seams, stripe & number!)
+    const jGrd = g.createLinearGradient(-9.5, -34 + bs, 9.5, -14 + bs);
+    jGrd.addColorStop(0, shirtLite);
+    jGrd.addColorStop(0.5, shirt);
+    jGrd.addColorStop(1, shirtDark);
+    g.fillStyle = jGrd;
+    g.beginPath();
+    g.moveTo(-9.5, -32 + bs);
+    g.quadraticCurveTo(0, -35 + bs, 9.5, -32 + bs);
+    g.lineTo(8.0, -14 + bs);
+    g.quadraticCurveTo(0, -12.5 + bs, -8.0, -14 + bs);
+    g.closePath();
+    g.fill();
+
+    // Side seam panels & shoulder accent
+    g.fillStyle = 'rgba(255,255,255,0.16)';
+    g.fillRect(-8.5, -24 + bs, 17, 2.5);
+    g.fillStyle = '#fbbf24';
+    g.fillRect(-8.5, -25.2 + bs, 17, 1.6);
+
+    // Jersey V-Collar
+    g.fillStyle = shirtDark;
+    g.beginPath();
+    g.moveTo(-3.4, -33.2 + bs);
+    g.lineTo(0, -28.8 + bs);
+    g.lineTo(3.4, -33.2 + bs);
+    g.closePath();
+    g.fill();
+
+    // Tiny jersey number on chest/kit
+    if (num) {
+      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.font = '900 7.5px Outfit, system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.fillText(String(num), 0, -17.5 + bs);
+    }
+
+    // Neck + Shaded Head + Ears + Facial Detail
+    g.fillStyle = '#b4784d';
+    g.fillRect(-2.6, -35.8 + bs, 5.2, 4.2);
+    // Ears
+    oval(-6.3, -40.2 + bs, 1.5, 2.0, '#b97e54');
+    oval(6.3, -40.2 + bs, 1.5, 2.0, '#b97e54');
+    // Face with warm lighting gradient
+    const fGrd = g.createRadialGradient(-2, -42.5 + bs, 1, 0, -40 + bs, 7.5);
+    fGrd.addColorStop(0, '#dba074');
+    fGrd.addColorStop(0.7, '#c68a5e');
+    fGrd.addColorStop(1, '#9d663f');
+    oval(0, -40.2 + bs, 6.4, 6.8, fGrd);
+    // Eyes & eyebrows
+    oval(-2.2, -40.4 + bs, 0.95, 1.05, '#0f172a');
+    oval(2.2, -40.4 + bs, 0.95, 1.05, '#0f172a');
+    seg(-3.6, -42.2 + bs, -1.0, -42.0 + bs, '#2e1d11', 0.9);
+    seg(1.0, -42.0 + bs, 3.6, -42.2 + bs, '#2e1d11', 0.9);
+    // Hair fringe under cap
+    if (!helmet) {
+      g.fillStyle = '#1e1612';
+      g.beginPath(); g.arc(0, -41.5 + bs, 6.3, Math.PI * 1.05, -0.05); g.fill();
+    }
+
+    // Helmet (with sheen, visor peak & triple-bar steel grille) OR Team Cap
+    if (helmet) {
+      const hGrd = g.createRadialGradient(-3, -45.5 + bs, 1, 0, -42 + bs, 9);
+      hGrd.addColorStop(0, '#475569');
+      hGrd.addColorStop(0.55, '#1e293b');
+      hGrd.addColorStop(1, '#090f1d');
+      g.fillStyle = hGrd;
+      g.beginPath();
+      g.arc(0, -41.8 + bs, 7.9, Math.PI, 0);
+      g.lineTo(7.9, -39.5 + bs);
+      g.lineTo(-7.9, -39.5 + bs);
+      g.closePath();
+      g.fill();
+      // Peak brim
+      g.fillStyle = '#0f172a';
+      g.fillRect(-8.8, -42.2 + bs, 17.6, 2.4);
+      // Team emblem dot on helmet front
+      oval(0, -45.2 + bs, 1.6, 1.6, shirt);
+      // Steel protective grille
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 1.0;
+      g.beginPath(); g.moveTo(-6.0, -37.8 + bs); g.quadraticCurveTo(0, -36.4 + bs, 6.0, -37.8 + bs); g.stroke();
+      g.beginPath(); g.moveTo(-5.0, -35.2 + bs); g.quadraticCurveTo(0, -33.8 + bs, 5.0, -35.2 + bs); g.stroke();
+      seg(0, -39.2 + bs, 0, -34.2 + bs, '#94a3b8', 0.9);
+      // Side chin-guard strap
+      seg(-6.5, -39.5 + bs, -5.0, -35.0 + bs, '#64748b', 1.1);
+      seg(6.5, -39.5 + bs, 5.0, -35.0 + bs, '#64748b', 1.1);
+    } else {
+      const cGrd = g.createLinearGradient(-7, -48 + bs, 7, -42 + bs);
+      cGrd.addColorStop(0, shirtLite);
+      cGrd.addColorStop(1, shirtDark);
+      g.fillStyle = cGrd;
+      g.beginPath();
+      g.arc(0, -42.0 + bs, 7.2, Math.PI, 0);
+      g.fill();
+      // Curved visor brim
+      g.fillStyle = shirtDark;
+      g.beginPath();
+      g.ellipse(0, -42.2 + bs, 8.6, 2.1, 0, 0, Math.PI * 2);
+      g.fill();
+      oval(0, -45.6 + bs, 1.2, 1.2, '#fde047');
+    }
+
+    g.restore();
+
+    // Floating broadcast player name pill
+    if (label) {
+      drawNameTag(x, y + bob + 5 * scale, label, labelAccent);
+    }
   }
 
   function drawBall(x, y, r, rot = 0) {
@@ -2264,23 +2432,55 @@
     const bowlerRelY = H * 0.28;
     const pitchW = Math.min(118, W * 0.28);
 
-    // 1. Outfield mowed stripes
-    const stripes = 10;
-    for (let i = 0; i < stripes; i++) {
-      g.fillStyle = i % 2 ? '#1f7a38' : '#268a41';
-      g.fillRect(0, i * H / stripes, W, H / stripes + 1);
-    }
-
-    // Stadium radial lighting vignette
-    const outGrd = g.createRadialGradient(m, H * 0.45, Math.min(W, H) * 0.12, m, H * 0.48, Math.max(W, H) * 0.72);
-    outGrd.addColorStop(0, 'rgba(134,239,172,0.14)');
-    outGrd.addColorStop(0.55, 'rgba(10,30,18,0.08)');
-    outGrd.addColorStop(1, 'rgba(4,12,24,0.58)');
-    g.fillStyle = outGrd;
+    // 1. Dark stadium surround bowl + lush circular mowed turf
+    g.fillStyle = '#071b10';
     g.fillRect(0, 0, W, H);
 
-    // 2. Top stadium stand silhouette + crowd dots + floodlights
     const standH = H * 0.085;
+    const bCenterY = standH + (H - standH) * 0.49;
+    const bRx = W * 0.465;
+    const bRy = Math.min((H - standH) * 0.465, W * 0.78);
+
+    // Outer stadium concrete apron & subtle turf glow
+    const apronGrd = g.createRadialGradient(m, bCenterY, bRx * 0.85, m, bCenterY, Math.max(W, H) * 0.68);
+    apronGrd.addColorStop(0, '#104422');
+    apronGrd.addColorStop(0.7, '#091f13');
+    apronGrd.addColorStop(1, '#040a14');
+    g.fillStyle = apronGrd;
+    g.fillRect(0, 0, W, H);
+
+    // Clip to circular stadium ground for crisp mowed grass & concentric rings
+    g.save();
+    g.beginPath();
+    g.ellipse(m, bCenterY, bRx, bRy, 0, 0, Math.PI * 2);
+    g.clip();
+
+    // Alternating mowed vertical lawn stripes inside the circle
+    const stripes = 11;
+    for (let i = 0; i < stripes; i++) {
+      g.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
+      g.fillRect(m - bRx + (i * (bRx * 2)) / stripes, bCenterY - bRy, (bRx * 2) / stripes + 1, bRy * 2);
+    }
+
+    // Subtle concentric circular stadium mowing rings
+    for (let k = 1; k <= 4; k++) {
+      g.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
+      g.lineWidth = Math.max(12, bRx * 0.14);
+      g.beginPath();
+      g.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+
+    // Bright floodlight radial turf lighting
+    const outGrd = g.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.05);
+    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
+    outGrd.addColorStop(0.6, 'rgba(10,30,18,0.05)');
+    outGrd.addColorStop(1, 'rgba(4,12,24,0.34)');
+    g.fillStyle = outGrd;
+    g.fillRect(m - bRx, bCenterY - bRy, bRx * 2, bRy * 2);
+    g.restore();
+
+    // 2. Top stadium stand silhouette + crowd dots + floodlights
     g.fillStyle = '#091426';
     g.fillRect(0, 0, W, standH);
     g.strokeStyle = 'rgba(245,185,66,0.4)';
@@ -2311,34 +2511,42 @@
       g.beginPath(); g.arc(W * lx, standH * 0.3, 4.5, 0, Math.PI * 2); g.fill();
     });
 
-    // 3. Full-ground boundary rope & 30-yard circle
-    const bPad = 10;
-    const bTop = standH + 8;
-    const bH = H - bTop - bPad;
-    const bW = W - bPad * 2;
-    const bRad = Math.min(bW * 0.24, bH * 0.14);
-
-    // Subtle dark ad-board cushion outer rim
-    g.strokeStyle = 'rgba(245,185,66,0.28)';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.roundRect(bPad - 2, bTop - 2, bW + 4, bH + 4, bRad + 2);
-    g.stroke();
-
-    // Crisp white boundary rope around the whole ground
-    g.strokeStyle = 'rgba(255,255,255,0.9)';
-    g.lineWidth = 3.5;
-    g.beginPath();
-    g.roundRect(bPad, bTop, bW, bH, bRad);
-    g.stroke();
-
-    // Inner 30-yard fielding circle
+    // 3. Circular boundary cushion (broadcast ad-boards) + crisp white circular rope + 30-yard circle
     g.save();
-    g.strokeStyle = 'rgba(255,255,255,0.36)';
+    g.strokeStyle = '#0f2544';
+    g.lineWidth = 10;
+    g.beginPath();
+    g.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, 0, Math.PI * 2);
+    g.stroke();
+
+    // Segmented gold/cyan/white LED perimeter ribbon
+    const adCols = ['#f5b942', '#0ea5e9', '#10b981', '#ef4444', '#f8fafc'];
+    const segs = 20;
+    for (let s = 0; s < segs; s++) {
+      const a0 = (s / segs) * Math.PI * 2;
+      const a1 = ((s + 0.88) / segs) * Math.PI * 2;
+      g.strokeStyle = adCols[s % adCols.length];
+      g.globalAlpha = 0.55;
+      g.lineWidth = 4;
+      g.beginPath();
+      g.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, a0, a1);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+
+    // Crisp white circular boundary rope
+    g.strokeStyle = 'rgba(255,255,255,0.95)';
+    g.lineWidth = 3.8;
+    g.beginPath();
+    g.ellipse(m, bCenterY, bRx - 2, bRy - 2, 0, 0, Math.PI * 2);
+    g.stroke();
+
+    // Subtle inner 30-yard dashed circle
+    g.strokeStyle = 'rgba(255,255,255,0.42)';
     g.lineWidth = 1.6;
     g.setLineDash([7, 7]);
     g.beginPath();
-    g.ellipse(m, H * 0.50, W * 0.34, H * 0.29, 0, 0, Math.PI * 2);
+    g.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2);
     g.stroke();
     g.restore();
 
@@ -2455,19 +2663,25 @@
         shirt: fColor, scale: 0.88,
         bob: runAnim ? Math.abs(Math.sin(runAnim)) * -2 : Math.sin(now * 0.004 + i) * 1.1,
         run: runAnim,
-        armAngle: runPlay && i === runPlay.fieldIdx && runPlay.phase === 'throw' ? -1.4 : (runAnim ? Math.sin(runAnim) * 0.8 : 0)
+        armAngle: runPlay && i === runPlay.fieldIdx && runPlay.phase === 'throw' ? -1.4 : (runAnim ? Math.sin(runAnim) * 0.8 : 0),
+        num: i + 2
       });
     });
 
-    // 6. Bowler (run-up + bowling arm wind-up) — bowling team kit color
+    // 6. Bowler (run-up + bowling arm wind-up) — bowling team kit color + real name tag
     const fKitColor = bowlingTeam().color || '#1d4ed8';
     const bKitColor = battingTeam().color || '#ea580c';
+    const curBowlIdx = currentBowlerIdx(bowlingTeam());
+    const curBowlName = (bowlingTeam().players[curBowlIdx] || {}).name || 'Bowler';
     const bowlRun = state === 'ball' && deliv ? Math.min(1, (now - deliv.t0) / 260) : 0;
     const armSpin = state === 'ball' && deliv ? Math.min(Math.PI * 2, ((now - deliv.t0) / 260) * Math.PI * 2) : -0.3;
     drawPerson(m - 22, H * 0.25 + H * 0.04 * bowlRun, {
       shirt: fKitColor, scale: 0.94,
       run: bowlRun > 0 && bowlRun < 1 ? now * 0.03 : 0,
-      armAngle: -armSpin
+      armAngle: -armSpin,
+      num: curBowlIdx + 1,
+      label: curBowlName,
+      labelAccent: '#7dd3fc'
     });
 
     // Far stumps
@@ -2479,7 +2693,7 @@
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(m - 30, H * 0.815, { shirt: fKitColor, pads: true, helmet: false, scale: 0.95, crouch: !wkCatching });
+    drawPerson(m - 30, H * 0.815, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.95, crouch: !wkCatching, num: 'WK' });
 
     // Compute live Striker & Runner (Non-Striker) positions between the two creases!
     const topCreaseY = H * 0.29 + 4;
@@ -2578,14 +2792,19 @@
     }
 
     // Non-striker (Runner) at far crease
+    const runName = (batCard[nonStrikerIdx] || {}).name || '';
     drawPerson(runX, runY, {
       shirt: bKitColor, pads: true, helmet: true, scale: runScale,
       bob: runRun ? Math.abs(Math.sin(runRun)) * -2 : Math.sin(now * 0.004 + 1) * 0.8,
       run: runRun,
-      armAngle: runRun ? Math.sin(runRun) * 0.7 : -0.15
+      armAngle: runRun ? Math.sin(runRun) * 0.7 : -0.15,
+      num: nonStrikerIdx + 1,
+      label: runName,
+      labelAccent: '#e2e8f0'
     });
 
     // Batter (Striker) at crease
+    const batName = (batCard[strikerIdx] || {}).name || '';
     const swingAge = now - swingAt;
     const isSwinging = !batIsRunning && swingAge < 290;
     const swingProg = isSwinging ? swingAge / 290 : 0;
@@ -2597,7 +2816,10 @@
       shirt: bKitColor, pads: true, helmet: true, scale: batScale,
       bob: batRun ? Math.abs(Math.sin(batRun)) * -2 : Math.sin(now * 0.005) * 0.8,
       run: batRun,
-      armAngle: isSwinging ? -0.9 : (batRun ? Math.sin(batRun) * 0.7 : 0.2)
+      armAngle: isSwinging ? -0.9 : (batRun ? Math.sin(batRun) * 0.7 : 0.2),
+      num: strikerIdx + 1,
+      label: batName ? batName.replace(/\s*\(C\)$/, '') + '*' : '',
+      labelAccent: '#fde68a'
     });
 
     // Wooden cricket bat + swing arc blur (hidden while holding down in sprint pose)
