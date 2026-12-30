@@ -2497,70 +2497,74 @@
     b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
     const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
 
-    // 1. Bright sunny Doodle Cricket outer apron & surround lawn
-    const apronGrd = b.createRadialGradient(m, bCenterY, bRx * 0.78, m, bCenterY, Math.max(W, H) * 0.72);
-    apronGrd.addColorStop(0, '#2c8439');
-    apronGrd.addColorStop(0.65, '#1f5e2b');
-    apronGrd.addColorStop(1, '#143c1d');
-    b.fillStyle = apronGrd;
-    b.fillRect(0, 0, W, H);
-
-    // 2. Clipped circular lush mowed turf (bright sunlit stripes + concentric bands, baked once!)
-    b.save();
-    b.beginPath();
-    b.ellipse(m, bCenterY, bRx, bRy, 0, 0, Math.PI * 2);
-    b.clip();
+    // 1. Full-screen lush mowed stadium turf (fills entire viewport edge-to-edge — NO empty dark borders!)
     const stripes = 11;
     for (let i = 0; i < stripes; i++) {
-      b.fillStyle = i % 2 ? '#34993f' : '#43b24b';
-      b.fillRect(m - bRx + (i * (bRx * 2)) / stripes, bCenterY - bRy, (bRx * 2) / stripes + 1, bRy * 2);
+      b.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
+      b.fillRect((i * W) / stripes, 0, W / stripes + 1, H);
     }
-    for (let k = 1; k <= 4; k++) {
-      b.strokeStyle = k % 2 ? 'rgba(255,250,210,0.065)' : 'rgba(18,62,24,0.065)';
+    for (let k = 1; k <= 6; k++) {
+      b.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
       b.lineWidth = Math.max(12, bRx * 0.14);
       b.beginPath();
       b.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
       b.stroke();
     }
-    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.08, Math.min(bRx, bRy) * 0.12, m, bCenterY, Math.max(bRx, bRy) * 1.05);
-    outGrd.addColorStop(0, 'rgba(255,252,210,0.22)');
-    outGrd.addColorStop(0.58, 'rgba(255,248,200,0.04)');
-    outGrd.addColorStop(1, 'rgba(12,42,20,0.24)');
+    // Soft floodlit sheen centered on the ground + darker apron outside the boundary rope
+    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.18);
+    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
+    outGrd.addColorStop(0.55, 'rgba(10,30,18,0.05)');
+    outGrd.addColorStop(0.84, 'rgba(6,20,12,0.28)');
+    outGrd.addColorStop(1, 'rgba(4,12,24,0.52)');
     b.fillStyle = outGrd;
-    b.fillRect(m - bRx, bCenterY - bRy, bRx * 2, bRy * 2);
-    b.restore();
+    b.fillRect(0, 0, W, H);
 
-    // 3. Sunny sky-edge stadium stand & subtle golden daylight sheen
-    const skyGrd = b.createLinearGradient(0, 0, 0, standH);
-    skyGrd.addColorStop(0, '#1f4f85');
-    skyGrd.addColorStop(1, '#2b6b9e');
-    b.fillStyle = skyGrd;
+    // 2. Top stadium stand & warm floodlights (classic night-match stadium look!)
+    b.fillStyle = '#091426';
     b.fillRect(0, 0, W, standH);
-    b.strokeStyle = 'rgba(254,240,138,0.65)';
-    b.lineWidth = 2.2;
+    b.strokeStyle = 'rgba(245,185,66,0.4)';
+    b.lineWidth = 2;
     b.beginPath(); b.moveTo(0, standH); b.lineTo(W, standH); b.stroke();
+    [0.08, 0.92].forEach(lx => {
+      const lg = b.createRadialGradient(W * lx, standH * 0.3, 2, W * lx, standH * 0.3, W * 0.42);
+      lg.addColorStop(0, 'rgba(255,250,220,0.42)');
+      lg.addColorStop(0.25, 'rgba(255,244,185,0.10)');
+      lg.addColorStop(1, 'rgba(255,244,185,0)');
+      b.fillStyle = lg;
+      b.fillRect(0, 0, W, H * 0.45);
+      b.fillStyle = '#fff9db';
+      b.beginPath(); b.arc(W * lx, standH * 0.3, 4.2, 0, Math.PI * 2); b.fill();
+    });
 
-    // 4. Crisp Doodle-tournament perimeter boards + white boundary rope + 30-yard circle
-    b.strokeStyle = '#153a20';
-    b.lineWidth = 10;
-    b.beginPath(); b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, 0, Math.PI * 2); b.stroke();
-    const adCols = ['#f59e0b', '#0284c7', '#16a34a', '#dc2626', '#fef3c7'];
-    const segs = 20;
+    // 3. Bold Red & Blue boundary line/cushions wrapping the full ground + crisp white rope + 30-yard circle
+    b.strokeStyle = 'rgba(4,12,24,0.68)';
+    b.lineWidth = 13;
+    b.beginPath(); b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, 0, Math.PI * 2); b.stroke();
+    const segs = 24;
     for (let s = 0; s < segs; s++) {
-      b.strokeStyle = adCols[s % adCols.length];
-      b.globalAlpha = 0.85;
-      b.lineWidth = 4.5;
+      const a0 = (s / segs) * Math.PI * 2;
+      const a1 = ((s + 0.92) / segs) * Math.PI * 2;
+      b.strokeStyle = s % 2 === 0 ? '#ef4444' : '#2563eb';
+      b.globalAlpha = 0.96;
+      b.lineWidth = 7.5;
       b.beginPath();
-      b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, (s / segs) * Math.PI * 2, ((s + 0.88) / segs) * Math.PI * 2);
+      b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, a0, a1);
+      b.stroke();
+      // Tiny crisp white seam between red and blue boundary cushions
+      b.strokeStyle = 'rgba(255,255,255,0.85)';
+      b.lineWidth = 7.5;
+      b.beginPath();
+      b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, a1, ((s + 1) / segs) * Math.PI * 2);
       b.stroke();
     }
     b.globalAlpha = 1;
-    b.strokeStyle = '#ffffff';
-    b.lineWidth = 4;
-    b.beginPath(); b.ellipse(m, bCenterY, bRx - 2, bRy - 2, 0, 0, Math.PI * 2); b.stroke();
+    // Crisp white inner boundary rope right beside the red-blue line
+    b.strokeStyle = 'rgba(255,255,255,0.95)';
+    b.lineWidth = 3.2;
+    b.beginPath(); b.ellipse(m, bCenterY, bRx - 5, bRy - 5, 0, 0, Math.PI * 2); b.stroke();
     b.save();
-    b.strokeStyle = 'rgba(255,255,255,0.56)';
-    b.lineWidth = 1.9;
+    b.strokeStyle = 'rgba(255,255,255,0.42)';
+    b.lineWidth = 1.6;
     b.setLineDash([7, 7]);
     b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2); b.stroke();
     b.restore();
@@ -2753,7 +2757,11 @@
     const homeY = (pitchTopY + pitchBotY) / 2;
     const homeZoom = Math.min(1.85, Math.max(1.25, (playBot - playTop) / pitchSpanY));
 
-    let camTx = homeX, camTy = homeY, camTZoom = homeZoom;
+    // Idle/match-end shows the full ground with the red-blue boundary; live play zooms tightly onto the pitch!
+    const showFullGround = !shot && !runPlay && (state === 'idle' || state === 'gameover' || state === 'innings');
+    let camTx = showFullGround ? m : homeX;
+    let camTy = showFullGround ? playCenterY : homeY;
+    let camTZoom = showFullGround ? 1.0 : homeZoom;
     let isFollowing = false;
 
     if (runPlay && state === 'running') {
@@ -2809,8 +2817,8 @@
       cam.zoom += (camTZoom - cam.zoom) * lerpAmt;
     }
 
-    // Sunny green stadium surround fills any edge when camera pans near the outer rope
-    g.fillStyle = '#143c1d';
+    // Lush dark stadium turf fills any edge seamlessly when camera pans near the boundary
+    g.fillStyle = '#0c2a16';
     g.fillRect(0, 0, W, H);
 
     // --- ENTER WORLD CAMERA TRANSFORM ---
