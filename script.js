@@ -2523,39 +2523,49 @@
   }
 
   function drawBall(x, y, r, rot = 0) {
-    const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
-    grd.addColorStop(0, '#ff6b6b');
-    grd.addColorStop(0.45, '#d61f2c');
-    grd.addColorStop(1, '#6b0f16');
+    // High-contrast Cricket Rush white cricket ball with crisp crimson seam
+    const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.12, x, y, r);
+    grd.addColorStop(0, '#ffffff');
+    grd.addColorStop(0.65, '#e5e7eb');
+    grd.addColorStop(1, '#9ca3af');
     g.fillStyle = grd;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
-    // Seam
+    // Subtle dark rim so it pops sharply on both clay pitch & green turf
+    g.strokeStyle = 'rgba(15,23,42,0.38)';
+    g.lineWidth = Math.max(0.7, r * 0.12);
+    g.stroke();
+    // Crimson seam
     g.save();
     g.translate(x, y);
     g.rotate(rot);
-    g.strokeStyle = 'rgba(255,255,255,0.85)';
-    g.lineWidth = Math.max(1, r * 0.16);
-    g.setLineDash([r * 0.45, r * 0.3]);
+    g.strokeStyle = 'rgba(220,38,38,0.9)';
+    g.lineWidth = Math.max(0.9, r * 0.16);
+    g.setLineDash([r * 0.48, r * 0.28]);
     g.beginPath();
-    g.ellipse(0, 0, r * 0.88, r * 0.35, 0, 0, Math.PI * 2);
+    g.ellipse(0, 0, r * 0.86, r * 0.34, 0, 0, Math.PI * 2);
     g.stroke();
     g.restore();
   }
 
   function drawStumps(cx, baseY, h, spread, fallenProgress = 0) {
-    const w = Math.max(3.6, h * 0.165);
-    // Sunlit ground shadow cast diagonally from stumps (classic Doodle Cricket depth!)
-    if (fallenProgress === 0) {
-      g.fillStyle = 'rgba(72,48,18,0.28)';
+    const w = Math.max(3.2, h * 0.14);
+    // Warm orange-red impact glow on pitch when stumps are shattered!
+    if (fallenProgress > 0) {
+      const glowA = Math.max(0, 0.55 * (1 - fallenProgress * 0.7));
+      const rg = g.createRadialGradient(cx, baseY - h * 0.4, 2, cx, baseY - h * 0.4, h * 1.4);
+      rg.addColorStop(0, `rgba(251,146,60,${glowA})`);
+      rg.addColorStop(0.5, `rgba(239,68,68,${glowA * 0.55})`);
+      rg.addColorStop(1, 'rgba(239,68,68,0)');
+      g.fillStyle = rg;
+      g.beginPath(); g.arc(cx, baseY - h * 0.4, h * 1.4, 0, Math.PI * 2); g.fill();
+    } else {
+      // Soft shadow beneath intact stumps
+      g.fillStyle = 'rgba(15,23,42,0.28)';
       [-spread, 0, spread].forEach(d => {
         g.beginPath();
-        g.moveTo(cx + d - w * 0.45, baseY);
-        g.lineTo(cx + d + w * 0.55, baseY);
-        g.lineTo(cx + d + h * 0.44 + w * 0.55, baseY + h * 0.24);
-        g.lineTo(cx + d + h * 0.44 - w * 0.45, baseY + h * 0.24);
-        g.closePath();
+        g.ellipse(cx + d + 2, baseY + 1, w * 0.9, w * 0.42, 0, 0, Math.PI * 2);
         g.fill();
       });
     }
@@ -2567,35 +2577,22 @@
         g.translate(dir * fallenProgress * 18, fallenProgress * 4);
         g.rotate(dir * fallenProgress * 1.15);
       }
-      // Small base groove shadow
-      g.fillStyle = 'rgba(70,44,14,0.34)';
-      g.beginPath(); g.ellipse(0, 0, w * 0.72, w * 0.32, 0, 0, Math.PI * 2); g.fill();
-      // Rounded warm ash-wood stump body (dark-left / bright-center / warm-right)
-      g.fillStyle = '#e7c98f';
-      g.beginPath(); g.roundRect(-w / 2, -h, w, h, [w * 0.45, w * 0.45, 1, 1]); g.fill();
-      g.fillStyle = '#f8e9c4';
-      g.fillRect(-w * 0.18, -h + 1, w * 0.32, h - 1);
-      g.fillStyle = 'rgba(138,94,38,0.38)';
-      g.fillRect(w * 0.16, -h + 1, w * 0.32, h - 1);
-      g.strokeStyle = '#6f4a1e';
-      g.lineWidth = Math.max(0.85, w * 0.16);
-      g.beginPath(); g.roundRect(-w / 2, -h, w, h, [w * 0.45, w * 0.45, 1, 1]); g.stroke();
-      // Subtle top ring highlight
-      g.fillStyle = '#fff5dc';
-      g.beginPath(); g.ellipse(0, -h + w * 0.25, w * 0.26, w * 0.14, 0, 0, Math.PI * 2); g.fill();
+      // Slender white Cricket Rush stumps (flash bright red on wicket!)
+      g.fillStyle = fallenProgress > 0 ? '#ef4444' : '#f8fafc';
+      g.strokeStyle = fallenProgress > 0 ? '#7f1d1d' : 'rgba(15,23,42,0.45)';
+      g.lineWidth = 0.85;
+      g.beginPath(); g.roundRect(-w / 2, -h, w, h, [w * 0.45, w * 0.45, 0.8, 0.8]); g.fill(); g.stroke();
       g.restore();
     });
-    // Two distinct wooden bails sitting neatly between the three stumps
+    // Crisp red bails sitting neatly on top
     const bailH = Math.max(2.3, h * 0.1);
     if (fallenProgress === 0) {
       [-spread / 2, spread / 2].forEach(bx => {
-        const bw = spread - 0.6;
-        g.fillStyle = '#d97706';
-        g.strokeStyle = '#78350f';
-        g.lineWidth = 0.7;
-        g.beginPath(); g.roundRect(cx + bx - bw / 2, baseY - h - bailH + 0.5, bw, bailH, 1.5); g.fill(); g.stroke();
-        g.fillStyle = '#fde68a';
-        g.fillRect(cx + bx - bw * 0.3, baseY - h - bailH + 1.1, bw * 0.6, bailH * 0.38);
+        const bw = spread - 0.5;
+        g.fillStyle = '#ef4444';
+        g.strokeStyle = '#7f1d1d';
+        g.lineWidth = 0.6;
+        g.beginPath(); g.roundRect(cx + bx - bw / 2, baseY - h - bailH + 0.5, bw, bailH, 1.4); g.fill(); g.stroke();
       });
     } else {
       const f = Math.min(1, fallenProgress * 1.3);
@@ -2603,10 +2600,10 @@
         g.save();
         g.translate(cx + s * (6 + f * 24), baseY - h - 18 * Math.sin(f * Math.PI) + f * 12);
         g.rotate(s * f * 4.2);
-        g.fillStyle = '#d97706';
-        g.strokeStyle = '#78350f';
-        g.lineWidth = 0.7;
-        g.beginPath(); g.roundRect(-5.5, -1.6, 11, 3.2, 1.5); g.fill(); g.stroke();
+        g.fillStyle = '#ef4444';
+        g.strokeStyle = '#7f1d1d';
+        g.lineWidth = 0.6;
+        g.beginPath(); g.roundRect(-5.5, -1.5, 11, 3, 1.4); g.fill(); g.stroke();
         g.restore();
       });
     }
@@ -2625,25 +2622,20 @@
     b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
     const { m, ms, standH, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
 
-    // 1. Full-screen lush mowed stadium turf (fills entire viewport edge-to-edge — NO empty dark borders!)
-    const stripes = 11;
-    for (let i = 0; i < stripes; i++) {
-      b.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
-      b.fillRect((i * W) / stripes, 0, W / stripes + 1, H);
+    // 1. Cricket Rush emerald checkerboard mowed turf (full-screen edge-to-edge, baked once!)
+    const tile = Math.max(28, Math.round(W / 10));
+    for (let gy = 0, r = 0; gy < H; gy += tile, r++) {
+      for (let gx = 0, c = 0; gx < W; gx += tile, c++) {
+        b.fillStyle = (r + c) % 2 === 0 ? '#1f854b' : '#18723f';
+        b.fillRect(gx, gy, tile + 1, tile + 1);
+      }
     }
-    for (let k = 1; k <= 6; k++) {
-      b.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
-      b.lineWidth = Math.max(12, bRx * 0.14);
-      b.beginPath();
-      b.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
-      b.stroke();
-    }
-    // Soft floodlit sheen centered on the ground + darker apron outside the boundary rope
-    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.18);
-    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
-    outGrd.addColorStop(0.55, 'rgba(10,30,18,0.05)');
-    outGrd.addColorStop(0.84, 'rgba(6,20,12,0.28)');
-    outGrd.addColorStop(1, 'rgba(4,12,24,0.52)');
+    // Soft floodlit sheen centered on the ground + darker apron outside the boundary
+    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.05, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.18);
+    outGrd.addColorStop(0, 'rgba(134,239,172,0.12)');
+    outGrd.addColorStop(0.55, 'rgba(8,28,16,0.06)');
+    outGrd.addColorStop(0.84, 'rgba(5,18,10,0.30)');
+    outGrd.addColorStop(1, 'rgba(4,12,24,0.56)');
     b.fillStyle = outGrd;
     b.fillRect(0, 0, W, H);
 
@@ -2688,158 +2680,85 @@
     b.lineWidth = 3.2;
     b.beginPath(); b.roundRect(bLeft + 6, bTop + 6, bW - 12, bH - 12, Math.max(4, bRad - 5)); b.stroke();
 
-    // Inner dashed 30-yard fielding circle
-    b.strokeStyle = 'rgba(255,255,255,0.42)';
-    b.lineWidth = 1.6;
+    // Inner dashed 30-yard fielding circle (crisp Cricket Rush style!)
+    b.strokeStyle = 'rgba(255,255,255,0.52)';
+    b.lineWidth = 1.7;
     b.setLineDash([7, 7]);
     b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2); b.stroke();
     b.restore();
 
-    // 5. Iconic Doodle Cricket 3D-perspective clay pitch + rolled texture + scuff marks + crisp creases!
-    const topPW = pitchW * 0.56, botPW = pitchW * 1.18;
-    const pTop = bowlerRelY - bRy * 0.12, pBot = hitY + bRy * 0.28;
+    // 5. Cricket Rush-style uniform RECTANGULAR clay pitch + block scuffs + wide-guideline crease boxes!
+    const pW = pitchW;
+    const pL = m - pW / 2;
+    const pTop = bowlerRelY - bRy * 0.13;
+    const pBot = hitY + bRy * 0.27;
+    const pH = pBot - pTop;
     const nearStumpsY = hitY + bRy * 0.16;
     const farStumpsY = bowlerRelY - 4 * ms;
-    const lerpW = (y) => topPW + (botPW - topPW) * ((y - pTop) / (pBot - pTop));
 
-    // Soft mowed lighter grass apron halo hugging the clay strip
-    b.fillStyle = 'rgba(132,204,76,0.34)';
-    b.beginPath();
-    b.moveTo(m - topPW / 2 - 12 * ms, pTop - 6 * ms);
-    b.lineTo(m + topPW / 2 + 12 * ms, pTop - 6 * ms);
-    b.lineTo(m + botPW / 2 + 16 * ms, pBot + 8 * ms);
-    b.lineTo(m - botPW / 2 - 16 * ms, pBot + 8 * ms);
-    b.closePath(); b.fill();
+    // Subtle dark shaded edge under the pitch rectangle
+    b.fillStyle = 'rgba(5,20,10,0.38)';
+    b.fillRect(pL - 2.5, pTop - 1.5, pW + 5, pH + 4);
 
-    // Outer recessed soil lip for crisp painted Doodle depth
-    b.fillStyle = '#8b6431';
-    b.beginPath();
-    b.moveTo(m - topPW / 2 - 2.2, pTop - 1.5);
-    b.lineTo(m + topPW / 2 + 2.2, pTop - 1.5);
-    b.lineTo(m + botPW / 2 + 2.8, pBot + 2);
-    b.lineTo(m - botPW / 2 - 2.8, pBot + 2);
-    b.closePath(); b.fill();
-
-    // Main sunlit golden-tan clay surface clipped for baked roller streaks & cracks
-    b.save();
-    b.beginPath();
-    b.moveTo(m - topPW / 2, pTop); b.lineTo(m + topPW / 2, pTop);
-    b.lineTo(m + botPW / 2, pBot); b.lineTo(m - botPW / 2, pBot);
-    b.closePath();
+    // Flat warm sandy-tan / khaki-ochre clay surface
     const pGrd = b.createLinearGradient(m, pTop, m, pBot);
-    pGrd.addColorStop(0, '#d2b077');
-    pGrd.addColorStop(0.28, '#e8cfa0');
-    pGrd.addColorStop(0.62, '#f1ddb1');
-    pGrd.addColorStop(1, '#d9b980');
+    pGrd.addColorStop(0, '#d6b780');
+    pGrd.addColorStop(0.5, '#e5cc99');
+    pGrd.addColorStop(1, '#d3b278');
     b.fillStyle = pGrd;
-    b.fill();
-    b.clip();
+    b.fillRect(pL, pTop, pW, pH);
 
-    // Subtle vertical rolled-strip lanes
-    [-0.36, -0.12, 0.14, 0.38].forEach((f, idx) => {
-      b.fillStyle = idx % 2 ? 'rgba(255,248,224,0.22)' : 'rgba(138,98,46,0.08)';
-      b.beginPath();
-      b.moveTo(m + f * topPW - topPW * 0.08, pTop);
-      b.lineTo(m + f * topPW + topPW * 0.08, pTop);
-      b.lineTo(m + f * botPW + botPW * 0.08, pBot);
-      b.lineTo(m + f * botPW - botPW * 0.08, pBot);
-      b.closePath(); b.fill();
+    // Crisp stylized darker-tan rectangular block wear patches down center (Cricket Rush signature!)
+    const wearBlocks = [
+      [0.09, 0.08, 0.34, 0.12],
+      [0.24, 0.06, 0.22, 0.09],
+      [0.44, 0.11, 0.30, 0.13],
+      [0.60, 0.08, 0.24, 0.10],
+      [0.75, 0.09, 0.38, 0.14],
+      [0.86, 0.06, 0.28, 0.11]
+    ];
+    wearBlocks.forEach(([fy, fh, fw, alpha], idx) => {
+      b.fillStyle = `rgba(148,108,52,${alpha})`;
+      const bw = pW * fw, bh = pH * fh;
+      const bx = m - bw / 2 + (idx % 2 === 0 ? -2 * ms : 2 * ms);
+      b.fillRect(bx, pTop + pH * fy, bw, bh);
     });
 
-    // Organic worn footmarks & good-length bounce patches
-    b.fillStyle = 'rgba(145,102,48,0.16)';
-    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.12, topPW * 0.24, 6 * ms, 0, 0, Math.PI * 2); b.fill();
-    b.beginPath(); b.ellipse(m - 5 * ms, bowlerRelY + (hitY - bowlerRelY) * 0.56, lerpW(bowlerRelY + (hitY - bowlerRelY) * 0.56) * 0.16, 7 * ms, 0.12, 0, Math.PI * 2); b.fill();
-    b.beginPath(); b.ellipse(m + 2 * ms, bowlerRelY + (hitY - bowlerRelY) * 0.85, botPW * 0.22, 8.5 * ms, -0.05, 0, Math.PI * 2); b.fill();
-    b.fillStyle = 'rgba(122,82,36,0.18)';
-    b.beginPath(); b.ellipse(m + 20 * ms, hitY + 4 * ms, 10 * ms, 5 * ms, 0, 0, Math.PI * 2); b.fill();
-    b.beginPath(); b.ellipse(m - 19 * ms, bowlerRelY + 6 * ms, 7.5 * ms, 3.8 * ms, 0, 0, Math.PI * 2); b.fill();
+    // Thin crisp white outer perimeter line around the ENTIRE rectangular pitch!
+    b.strokeStyle = 'rgba(255,255,255,0.92)';
+    b.lineWidth = 2.0;
+    b.strokeRect(pL, pTop, pW, pH);
 
-    // Deterministic delicate clay speckles & hairline dry cracks (zero flicker!)
-    let seed = 4219;
-    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 65; i++) {
-      const t = rnd();
-      const sy = pTop + t * (pBot - pTop);
-      const sw = lerpW(sy);
-      const sx = m + (rnd() - 0.5) * sw * 0.9;
-      b.fillStyle = i % 3 === 0 ? 'rgba(255,250,235,0.42)' : 'rgba(130,88,40,0.22)';
-      b.fillRect(sx, sy, (1 + rnd() * 1.6) * ms, (0.9 + rnd() * 1.2) * ms);
-    }
-    b.strokeStyle = 'rgba(126,86,38,0.2)';
-    b.lineWidth = 0.8;
-    for (let c = 0; c < 9; c++) {
-      const t = 0.14 + rnd() * 0.76;
-      const cy = pTop + t * (pBot - pTop);
-      const cx = m + (rnd() - 0.5) * lerpW(cy) * 0.72;
-      b.beginPath();
-      b.moveTo(cx, cy);
-      b.lineTo(cx + (rnd() - 0.5) * 14 * ms, cy + (rnd() - 0.5) * 5 * ms);
-      b.lineTo(cx + (rnd() - 0.5) * 24 * ms, cy + (rnd() - 0.5) * 8 * ms);
-      b.stroke();
-    }
-
-    // Crisp side-edge turf shadow for a clean hand-drawn cut-in strip
-    b.strokeStyle = 'rgba(104,70,28,0.34)';
-    b.lineWidth = 2.4;
-    b.beginPath();
-    b.moveTo(m - topPW / 2, pTop); b.lineTo(m - botPW / 2, pBot);
-    b.moveTo(m + topPW / 2, pTop); b.lineTo(m + botPW / 2, pBot);
-    b.stroke();
-    b.restore();
-
-    // Small hand-painted green grass tufts framing both pitch edges
-    b.fillStyle = '#338e3d';
-    for (let k = 0; k < 10; k++) {
-      const t = 0.08 + k * 0.092;
-      const gy = pTop + t * (pBot - pTop);
-      const hw = lerpW(gy) / 2;
-      [-1, 1].forEach(side => {
-        const gx = m + side * (hw + 2.4 * ms);
-        b.beginPath();
-        b.moveTo(gx, gy + 2 * ms);
-        b.lineTo(gx + side * 4.5 * ms, gy - 2.5 * ms);
-        b.lineTo(gx + side * 1.6 * ms, gy - 3.5 * ms);
-        b.lineTo(gx + side * 5.2 * ms, gy - 6 * ms);
-        b.lineTo(gx + side * 0.5 * ms, gy - 1.5 * ms);
-        b.closePath();
-        b.fill();
-      });
-    }
-
-    // Crisp Doodle Cricket white painted crease lines (with perspective flare!)
-    const drawCreaseLine = (x1, y1, x2, y2, lw) => {
-      b.strokeStyle = 'rgba(90,62,24,0.25)';
-      b.lineWidth = lw + 1.4;
-      b.lineCap = 'round';
-      b.beginPath(); b.moveTo(x1, y1 + 1); b.lineTo(x2, y2 + 1); b.stroke();
+    // Crisp thin white crease boxes at BOTH ends (popping, bowling, return, and wide-guideline side boxes!)
+    const drawCrispLine = (x1, y1, x2, y2, lw = 1.9) => {
       b.strokeStyle = 'rgba(255,255,255,0.96)';
       b.lineWidth = lw;
+      b.lineCap = 'square';
       b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.stroke();
     };
 
-    // Far (bowler's) popping crease, bowling crease & return creases
-    const farPopW = lerpW(topCreaseY);
-    const farBowlW = lerpW(farStumpsY);
-    drawCreaseLine(m - farPopW / 2 - 4 * ms, topCreaseY, m + farPopW / 2 + 4 * ms, topCreaseY, 2.5);
-    drawCreaseLine(m - farBowlW * 0.42, farStumpsY, m + farBowlW * 0.42, farStumpsY, 2.0);
+    const retOff = pW * 0.44;   // outer return crease offset from center
+    const wideOff = pW * 0.30;  // inner wide-guideline offset from center
+
+    // Far (bowler's) end crease box
+    drawCrispLine(pL - 3, topCreaseY, pL + pW + 3, topCreaseY, 2.0); // popping crease
+    drawCrispLine(m - retOff, farStumpsY, m + retOff, farStumpsY, 1.8); // bowling crease
     [-1, 1].forEach(s => {
-      drawCreaseLine(m + s * farPopW * 0.41, topCreaseY, m + s * farBowlW * 0.41, farStumpsY - 12 * ms, 2.0);
+      drawCrispLine(m + s * retOff, pTop, m + s * retOff, topCreaseY, 1.8); // return crease
+      drawCrispLine(m + s * wideOff, farStumpsY, m + s * wideOff, topCreaseY, 1.6); // wide guideline
     });
 
-    // Near (batter's) popping crease, bowling crease & flared return creases
-    const nearPopW = lerpW(hitY);
-    const nearRetBotY = nearStumpsY + 14 * ms;
-    const nearRetTopW = lerpW(hitY - 6 * ms);
-    const nearRetBotW = lerpW(nearRetBotY);
-    drawCreaseLine(m - nearPopW / 2 - 12 * ms, hitY, m + nearPopW / 2 + 12 * ms, hitY, 4.2);
-    drawCreaseLine(m - lerpW(nearStumpsY) * 0.44, nearStumpsY, m + lerpW(nearStumpsY) * 0.44, nearStumpsY, 3.0);
+    // Near (batter's) end crease box
+    drawCrispLine(pL - 5, hitY, pL + pW + 5, hitY, 2.4); // popping crease
+    drawCrispLine(m - retOff, nearStumpsY, m + retOff, nearStumpsY, 2.0); // bowling crease
     [-1, 1].forEach(s => {
-      drawCreaseLine(m + s * nearRetTopW * 0.44, hitY - 6 * ms, m + s * nearRetBotW * 0.44, nearRetBotY, 3.0);
+      drawCrispLine(m + s * retOff, hitY, m + s * retOff, pBot, 1.9); // return crease
+      drawCrispLine(m + s * wideOff, hitY, m + s * wideOff, nearStumpsY, 1.7); // wide guideline
     });
+
     // Subtle center guard mark ticks
-    drawCreaseLine(m, hitY - 3.5 * ms, m, hitY + 3.5 * ms, 1.8);
-    drawCreaseLine(m, topCreaseY - 2.5 * ms, m, topCreaseY + 2.5 * ms, 1.4);
+    drawCrispLine(m, hitY - 3 * ms, m, hitY + 3 * ms, 1.5);
+    drawCrispLine(m, topCreaseY - 2.5 * ms, m, topCreaseY + 2.5 * ms, 1.3);
     _bgDirty = false;
   }
 
@@ -2868,7 +2787,7 @@
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
     const { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
-    const botPW = pitchW * 1.18;
+    const botPW = pitchW;
     const nearStumpsY = hitY + bRy * 0.16;
     const wkY = hitY + bRy * 0.25;
     const wkX = m - 34 * ms;
@@ -3278,7 +3197,7 @@
       trail = trail.filter(pt => now - pt.t < 120);
       trail.forEach((pt, idx) => {
         const alpha = (idx / trail.length) * 0.35;
-        g.fillStyle = `rgba(255,110,110,${alpha})`;
+        g.fillStyle = `rgba(255,255,255,${alpha})`;
         g.beginPath(); g.arc(pt.x, pt.y, pt.r * (idx / trail.length), 0, Math.PI * 2); g.fill();
       });
 
