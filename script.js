@@ -2417,6 +2417,20 @@
   }
 
   function drawStumps(cx, baseY, h, spread, fallenProgress = 0) {
+    const w = Math.max(3.6, h * 0.165);
+    // Sunlit ground shadow cast diagonally from stumps (classic Doodle Cricket depth!)
+    if (fallenProgress === 0) {
+      g.fillStyle = 'rgba(72,48,18,0.28)';
+      [-spread, 0, spread].forEach(d => {
+        g.beginPath();
+        g.moveTo(cx + d - w * 0.45, baseY);
+        g.lineTo(cx + d + w * 0.55, baseY);
+        g.lineTo(cx + d + h * 0.44 + w * 0.55, baseY + h * 0.24);
+        g.lineTo(cx + d + h * 0.44 - w * 0.45, baseY + h * 0.24);
+        g.closePath();
+        g.fill();
+      });
+    }
     [-spread, 0, spread].forEach((d, i) => {
       g.save();
       g.translate(cx + d, baseY);
@@ -2425,27 +2439,46 @@
         g.translate(dir * fallenProgress * 18, fallenProgress * 4);
         g.rotate(dir * fallenProgress * 1.15);
       }
-      g.fillStyle = 'rgba(0,0,0,0.32)';
-      g.fillRect(-1.5, -2, 4, 4);
-      g.fillStyle = '#f8e6b4';
-      g.strokeStyle = '#9b7b3e';
-      g.lineWidth = 0.7;
-      g.fillRect(-2.1, -h, 4.2, h);
-      g.strokeRect(-2.1, -h, 4.2, h);
+      // Small base groove shadow
+      g.fillStyle = 'rgba(70,44,14,0.34)';
+      g.beginPath(); g.ellipse(0, 0, w * 0.72, w * 0.32, 0, 0, Math.PI * 2); g.fill();
+      // Rounded warm ash-wood stump body (dark-left / bright-center / warm-right)
+      g.fillStyle = '#e7c98f';
+      g.beginPath(); g.roundRect(-w / 2, -h, w, h, [w * 0.45, w * 0.45, 1, 1]); g.fill();
+      g.fillStyle = '#f8e9c4';
+      g.fillRect(-w * 0.18, -h + 1, w * 0.32, h - 1);
+      g.fillStyle = 'rgba(138,94,38,0.38)';
+      g.fillRect(w * 0.16, -h + 1, w * 0.32, h - 1);
+      g.strokeStyle = '#6f4a1e';
+      g.lineWidth = Math.max(0.85, w * 0.16);
+      g.beginPath(); g.roundRect(-w / 2, -h, w, h, [w * 0.45, w * 0.45, 1, 1]); g.stroke();
+      // Subtle top ring highlight
+      g.fillStyle = '#fff5dc';
+      g.beginPath(); g.ellipse(0, -h + w * 0.25, w * 0.26, w * 0.14, 0, 0, Math.PI * 2); g.fill();
       g.restore();
     });
-    // Bails
+    // Two distinct wooden bails sitting neatly between the three stumps
+    const bailH = Math.max(2.3, h * 0.1);
     if (fallenProgress === 0) {
-      g.fillStyle = '#ef4444';
-      g.fillRect(cx - spread - 1, baseY - h - 2.4, spread * 2 + 2, 2.4);
+      [-spread / 2, spread / 2].forEach(bx => {
+        const bw = spread - 0.6;
+        g.fillStyle = '#d97706';
+        g.strokeStyle = '#78350f';
+        g.lineWidth = 0.7;
+        g.beginPath(); g.roundRect(cx + bx - bw / 2, baseY - h - bailH + 0.5, bw, bailH, 1.5); g.fill(); g.stroke();
+        g.fillStyle = '#fde68a';
+        g.fillRect(cx + bx - bw * 0.3, baseY - h - bailH + 1.1, bw * 0.6, bailH * 0.38);
+      });
     } else {
       const f = Math.min(1, fallenProgress * 1.3);
       [-1, 1].forEach(s => {
         g.save();
         g.translate(cx + s * (6 + f * 24), baseY - h - 18 * Math.sin(f * Math.PI) + f * 12);
         g.rotate(s * f * 4.2);
-        g.fillStyle = '#ef4444';
-        g.fillRect(-5, -1.5, 10, 3);
+        g.fillStyle = '#d97706';
+        g.strokeStyle = '#78350f';
+        g.lineWidth = 0.7;
+        g.beginPath(); g.roundRect(-5.5, -1.6, 11, 3.2, 1.5); g.fill(); g.stroke();
         g.restore();
       });
     }
@@ -2464,100 +2497,219 @@
     b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
     const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
 
-    // 1. Dark stadium surround bowl & apron
-    const apronGrd = b.createRadialGradient(m, bCenterY, bRx * 0.85, m, bCenterY, Math.max(W, H) * 0.68);
-    apronGrd.addColorStop(0, '#0f3d20');
-    apronGrd.addColorStop(0.7, '#081b11');
-    apronGrd.addColorStop(1, '#040a14');
+    // 1. Bright sunny Doodle Cricket outer apron & surround lawn
+    const apronGrd = b.createRadialGradient(m, bCenterY, bRx * 0.78, m, bCenterY, Math.max(W, H) * 0.72);
+    apronGrd.addColorStop(0, '#2c8439');
+    apronGrd.addColorStop(0.65, '#1f5e2b');
+    apronGrd.addColorStop(1, '#143c1d');
     b.fillStyle = apronGrd;
     b.fillRect(0, 0, W, H);
 
-    // 2. Clipped circular stadium turf (baked once!)
+    // 2. Clipped circular lush mowed turf (bright sunlit stripes + concentric bands, baked once!)
     b.save();
     b.beginPath();
     b.ellipse(m, bCenterY, bRx, bRy, 0, 0, Math.PI * 2);
     b.clip();
     const stripes = 11;
     for (let i = 0; i < stripes; i++) {
-      b.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
+      b.fillStyle = i % 2 ? '#34993f' : '#43b24b';
       b.fillRect(m - bRx + (i * (bRx * 2)) / stripes, bCenterY - bRy, (bRx * 2) / stripes + 1, bRy * 2);
     }
     for (let k = 1; k <= 4; k++) {
-      b.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
+      b.strokeStyle = k % 2 ? 'rgba(255,250,210,0.065)' : 'rgba(18,62,24,0.065)';
       b.lineWidth = Math.max(12, bRx * 0.14);
       b.beginPath();
       b.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
       b.stroke();
     }
-    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.05);
-    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
-    outGrd.addColorStop(0.6, 'rgba(10,30,18,0.05)');
-    outGrd.addColorStop(1, 'rgba(4,12,24,0.34)');
+    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.08, Math.min(bRx, bRy) * 0.12, m, bCenterY, Math.max(bRx, bRy) * 1.05);
+    outGrd.addColorStop(0, 'rgba(255,252,210,0.22)');
+    outGrd.addColorStop(0.58, 'rgba(255,248,200,0.04)');
+    outGrd.addColorStop(1, 'rgba(12,42,20,0.24)');
     b.fillStyle = outGrd;
     b.fillRect(m - bRx, bCenterY - bRy, bRx * 2, bRy * 2);
     b.restore();
 
-    // 3. Top stadium stand & warm floodlights
-    b.fillStyle = '#091426';
+    // 3. Sunny sky-edge stadium stand & subtle golden daylight sheen
+    const skyGrd = b.createLinearGradient(0, 0, 0, standH);
+    skyGrd.addColorStop(0, '#1f4f85');
+    skyGrd.addColorStop(1, '#2b6b9e');
+    b.fillStyle = skyGrd;
     b.fillRect(0, 0, W, standH);
-    b.strokeStyle = 'rgba(245,185,66,0.4)';
-    b.lineWidth = 2;
+    b.strokeStyle = 'rgba(254,240,138,0.65)';
+    b.lineWidth = 2.2;
     b.beginPath(); b.moveTo(0, standH); b.lineTo(W, standH); b.stroke();
-    [0.08, 0.92].forEach(lx => {
-      const lg = b.createRadialGradient(W * lx, standH * 0.3, 2, W * lx, standH * 0.3, W * 0.42);
-      lg.addColorStop(0, 'rgba(255,250,220,0.42)');
-      lg.addColorStop(0.25, 'rgba(255,244,185,0.10)');
-      lg.addColorStop(1, 'rgba(255,244,185,0)');
-      b.fillStyle = lg;
-      b.fillRect(0, 0, W, H * 0.45);
-      b.fillStyle = '#fff9db';
-      b.beginPath(); b.arc(W * lx, standH * 0.3, 4.2, 0, Math.PI * 2); b.fill();
-    });
 
-    // 4. Circular LED perimeter ad-boards + white circular boundary rope + 30-yard circle
-    b.strokeStyle = '#0f2544';
+    // 4. Crisp Doodle-tournament perimeter boards + white boundary rope + 30-yard circle
+    b.strokeStyle = '#153a20';
     b.lineWidth = 10;
     b.beginPath(); b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, 0, Math.PI * 2); b.stroke();
-    const adCols = ['#f5b942', '#0ea5e9', '#10b981', '#ef4444', '#f8fafc'];
+    const adCols = ['#f59e0b', '#0284c7', '#16a34a', '#dc2626', '#fef3c7'];
     const segs = 20;
     for (let s = 0; s < segs; s++) {
       b.strokeStyle = adCols[s % adCols.length];
-      b.globalAlpha = 0.58;
-      b.lineWidth = 4;
+      b.globalAlpha = 0.85;
+      b.lineWidth = 4.5;
       b.beginPath();
       b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, (s / segs) * Math.PI * 2, ((s + 0.88) / segs) * Math.PI * 2);
       b.stroke();
     }
     b.globalAlpha = 1;
-    b.strokeStyle = 'rgba(255,255,255,0.95)';
-    b.lineWidth = 3.8;
+    b.strokeStyle = '#ffffff';
+    b.lineWidth = 4;
     b.beginPath(); b.ellipse(m, bCenterY, bRx - 2, bRy - 2, 0, 0, Math.PI * 2); b.stroke();
     b.save();
-    b.strokeStyle = 'rgba(255,255,255,0.42)';
-    b.lineWidth = 1.6;
+    b.strokeStyle = 'rgba(255,255,255,0.56)';
+    b.lineWidth = 1.9;
     b.setLineDash([7, 7]);
     b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2); b.stroke();
     b.restore();
 
-    // 5. Clay cricket pitch + scuff marks + white creases
-    const topPW = pitchW * 0.72, botPW = pitchW;
-    const pTop = bowlerRelY - bRy * 0.14, pBot = hitY + bRy * 0.24;
-    const pGrd = b.createLinearGradient(m, pTop, m, pBot);
-    pGrd.addColorStop(0, '#c9ab78'); pGrd.addColorStop(0.5, '#e3c794'); pGrd.addColorStop(1, '#cba972');
-    b.fillStyle = pGrd;
+    // 5. Iconic Doodle Cricket 3D-perspective clay pitch + rolled texture + scuff marks + crisp creases!
+    const topPW = pitchW * 0.56, botPW = pitchW * 1.18;
+    const pTop = bowlerRelY - bRy * 0.12, pBot = hitY + bRy * 0.28;
+    const nearStumpsY = hitY + bRy * 0.16;
+    const farStumpsY = bowlerRelY - 4 * ms;
+    const lerpW = (y) => topPW + (botPW - topPW) * ((y - pTop) / (pBot - pTop));
+
+    // Soft mowed lighter grass apron halo hugging the clay strip
+    b.fillStyle = 'rgba(132,204,76,0.34)';
+    b.beginPath();
+    b.moveTo(m - topPW / 2 - 12 * ms, pTop - 6 * ms);
+    b.lineTo(m + topPW / 2 + 12 * ms, pTop - 6 * ms);
+    b.lineTo(m + botPW / 2 + 16 * ms, pBot + 8 * ms);
+    b.lineTo(m - botPW / 2 - 16 * ms, pBot + 8 * ms);
+    b.closePath(); b.fill();
+
+    // Outer recessed soil lip for crisp painted Doodle depth
+    b.fillStyle = '#8b6431';
+    b.beginPath();
+    b.moveTo(m - topPW / 2 - 2.2, pTop - 1.5);
+    b.lineTo(m + topPW / 2 + 2.2, pTop - 1.5);
+    b.lineTo(m + botPW / 2 + 2.8, pBot + 2);
+    b.lineTo(m - botPW / 2 - 2.8, pBot + 2);
+    b.closePath(); b.fill();
+
+    // Main sunlit golden-tan clay surface clipped for baked roller streaks & cracks
+    b.save();
     b.beginPath();
     b.moveTo(m - topPW / 2, pTop); b.lineTo(m + topPW / 2, pTop);
     b.lineTo(m + botPW / 2, pBot); b.lineTo(m - botPW / 2, pBot);
-    b.closePath(); b.fill();
-    b.strokeStyle = 'rgba(110,80,35,0.28)'; b.lineWidth = 1; b.stroke();
-    b.fillStyle = 'rgba(120,86,42,0.14)';
-    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.18, 14 * ms, 5 * ms, 0, 0, Math.PI * 2); b.fill();
-    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.84, 18 * ms, 6.5 * ms, 0, 0, Math.PI * 2); b.fill();
-    b.fillStyle = 'rgba(255,255,255,0.92)';
-    b.fillRect(m - topPW / 2 - 4, topCreaseY - 4, topPW + 8, 2.5);
-    b.fillRect(m - botPW / 2 - 10, hitY, botPW + 20, 4);
-    b.fillRect(m - botPW / 2 - 2, hitY - 10, 2.5, 36 * ms);
-    b.fillRect(m + botPW / 2 - 0.5, hitY - 10, 2.5, 36 * ms);
+    b.closePath();
+    const pGrd = b.createLinearGradient(m, pTop, m, pBot);
+    pGrd.addColorStop(0, '#d2b077');
+    pGrd.addColorStop(0.28, '#e8cfa0');
+    pGrd.addColorStop(0.62, '#f1ddb1');
+    pGrd.addColorStop(1, '#d9b980');
+    b.fillStyle = pGrd;
+    b.fill();
+    b.clip();
+
+    // Subtle vertical rolled-strip lanes
+    [-0.36, -0.12, 0.14, 0.38].forEach((f, idx) => {
+      b.fillStyle = idx % 2 ? 'rgba(255,248,224,0.22)' : 'rgba(138,98,46,0.08)';
+      b.beginPath();
+      b.moveTo(m + f * topPW - topPW * 0.08, pTop);
+      b.lineTo(m + f * topPW + topPW * 0.08, pTop);
+      b.lineTo(m + f * botPW + botPW * 0.08, pBot);
+      b.lineTo(m + f * botPW - botPW * 0.08, pBot);
+      b.closePath(); b.fill();
+    });
+
+    // Organic worn footmarks & good-length bounce patches
+    b.fillStyle = 'rgba(145,102,48,0.16)';
+    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.12, topPW * 0.24, 6 * ms, 0, 0, Math.PI * 2); b.fill();
+    b.beginPath(); b.ellipse(m - 5 * ms, bowlerRelY + (hitY - bowlerRelY) * 0.56, lerpW(bowlerRelY + (hitY - bowlerRelY) * 0.56) * 0.16, 7 * ms, 0.12, 0, Math.PI * 2); b.fill();
+    b.beginPath(); b.ellipse(m + 2 * ms, bowlerRelY + (hitY - bowlerRelY) * 0.85, botPW * 0.22, 8.5 * ms, -0.05, 0, Math.PI * 2); b.fill();
+    b.fillStyle = 'rgba(122,82,36,0.18)';
+    b.beginPath(); b.ellipse(m + 20 * ms, hitY + 4 * ms, 10 * ms, 5 * ms, 0, 0, Math.PI * 2); b.fill();
+    b.beginPath(); b.ellipse(m - 19 * ms, bowlerRelY + 6 * ms, 7.5 * ms, 3.8 * ms, 0, 0, Math.PI * 2); b.fill();
+
+    // Deterministic delicate clay speckles & hairline dry cracks (zero flicker!)
+    let seed = 4219;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 65; i++) {
+      const t = rnd();
+      const sy = pTop + t * (pBot - pTop);
+      const sw = lerpW(sy);
+      const sx = m + (rnd() - 0.5) * sw * 0.9;
+      b.fillStyle = i % 3 === 0 ? 'rgba(255,250,235,0.42)' : 'rgba(130,88,40,0.22)';
+      b.fillRect(sx, sy, (1 + rnd() * 1.6) * ms, (0.9 + rnd() * 1.2) * ms);
+    }
+    b.strokeStyle = 'rgba(126,86,38,0.2)';
+    b.lineWidth = 0.8;
+    for (let c = 0; c < 9; c++) {
+      const t = 0.14 + rnd() * 0.76;
+      const cy = pTop + t * (pBot - pTop);
+      const cx = m + (rnd() - 0.5) * lerpW(cy) * 0.72;
+      b.beginPath();
+      b.moveTo(cx, cy);
+      b.lineTo(cx + (rnd() - 0.5) * 14 * ms, cy + (rnd() - 0.5) * 5 * ms);
+      b.lineTo(cx + (rnd() - 0.5) * 24 * ms, cy + (rnd() - 0.5) * 8 * ms);
+      b.stroke();
+    }
+
+    // Crisp side-edge turf shadow for a clean hand-drawn cut-in strip
+    b.strokeStyle = 'rgba(104,70,28,0.34)';
+    b.lineWidth = 2.4;
+    b.beginPath();
+    b.moveTo(m - topPW / 2, pTop); b.lineTo(m - botPW / 2, pBot);
+    b.moveTo(m + topPW / 2, pTop); b.lineTo(m + botPW / 2, pBot);
+    b.stroke();
+    b.restore();
+
+    // Small hand-painted green grass tufts framing both pitch edges
+    b.fillStyle = '#338e3d';
+    for (let k = 0; k < 10; k++) {
+      const t = 0.08 + k * 0.092;
+      const gy = pTop + t * (pBot - pTop);
+      const hw = lerpW(gy) / 2;
+      [-1, 1].forEach(side => {
+        const gx = m + side * (hw + 2.4 * ms);
+        b.beginPath();
+        b.moveTo(gx, gy + 2 * ms);
+        b.lineTo(gx + side * 4.5 * ms, gy - 2.5 * ms);
+        b.lineTo(gx + side * 1.6 * ms, gy - 3.5 * ms);
+        b.lineTo(gx + side * 5.2 * ms, gy - 6 * ms);
+        b.lineTo(gx + side * 0.5 * ms, gy - 1.5 * ms);
+        b.closePath();
+        b.fill();
+      });
+    }
+
+    // Crisp Doodle Cricket white painted crease lines (with perspective flare!)
+    const drawCreaseLine = (x1, y1, x2, y2, lw) => {
+      b.strokeStyle = 'rgba(90,62,24,0.25)';
+      b.lineWidth = lw + 1.4;
+      b.lineCap = 'round';
+      b.beginPath(); b.moveTo(x1, y1 + 1); b.lineTo(x2, y2 + 1); b.stroke();
+      b.strokeStyle = 'rgba(255,255,255,0.96)';
+      b.lineWidth = lw;
+      b.beginPath(); b.moveTo(x1, y1); b.lineTo(x2, y2); b.stroke();
+    };
+
+    // Far (bowler's) popping crease, bowling crease & return creases
+    const farPopW = lerpW(topCreaseY);
+    const farBowlW = lerpW(farStumpsY);
+    drawCreaseLine(m - farPopW / 2 - 4 * ms, topCreaseY, m + farPopW / 2 + 4 * ms, topCreaseY, 2.5);
+    drawCreaseLine(m - farBowlW * 0.42, farStumpsY, m + farBowlW * 0.42, farStumpsY, 2.0);
+    [-1, 1].forEach(s => {
+      drawCreaseLine(m + s * farPopW * 0.41, topCreaseY, m + s * farBowlW * 0.41, farStumpsY - 12 * ms, 2.0);
+    });
+
+    // Near (batter's) popping crease, bowling crease & flared return creases
+    const nearPopW = lerpW(hitY);
+    const nearRetBotY = nearStumpsY + 14 * ms;
+    const nearRetTopW = lerpW(hitY - 6 * ms);
+    const nearRetBotW = lerpW(nearRetBotY);
+    drawCreaseLine(m - nearPopW / 2 - 12 * ms, hitY, m + nearPopW / 2 + 12 * ms, hitY, 4.2);
+    drawCreaseLine(m - lerpW(nearStumpsY) * 0.44, nearStumpsY, m + lerpW(nearStumpsY) * 0.44, nearStumpsY, 3.0);
+    [-1, 1].forEach(s => {
+      drawCreaseLine(m + s * nearRetTopW * 0.44, hitY - 6 * ms, m + s * nearRetBotW * 0.44, nearRetBotY, 3.0);
+    });
+    // Subtle center guard mark ticks
+    drawCreaseLine(m, hitY - 3.5 * ms, m, hitY + 3.5 * ms, 1.8);
+    drawCreaseLine(m, topCreaseY - 2.5 * ms, m, topCreaseY + 2.5 * ms, 1.4);
     _bgDirty = false;
   }
 
@@ -2586,7 +2738,7 @@
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
     const { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
-    const botPW = pitchW;
+    const botPW = pitchW * 1.18;
     const nearStumpsY = hitY + bRy * 0.16;
     const wkY = hitY + bRy * 0.25;
     const wkX = m - 34 * ms;
@@ -2657,8 +2809,8 @@
       cam.zoom += (camTZoom - cam.zoom) * lerpAmt;
     }
 
-    // Dark stadium surround fills any edge when camera pans near the outer rope
-    g.fillStyle = '#040a14';
+    // Sunny green stadium surround fills any edge when camera pans near the outer rope
+    g.fillStyle = '#143c1d';
     g.fillRect(0, 0, W, H);
 
     // --- ENTER WORLD CAMERA TRANSFORM ---
