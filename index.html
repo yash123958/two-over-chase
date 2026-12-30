@@ -49,6 +49,13 @@
       </div>
     </div>
 
+    <div id="players-strip">
+      <span id="ps-bat1"><b>Player 1*</b> 0(0)</span>
+      <span class="ps-sep">·</span>
+      <span id="ps-bat2">Player 2 0(0)</span>
+      <span class="ps-bowl" id="ps-bowl">🎯 Bowler</span>
+    </div>
+
     <div id="balls-row"></div>
   </div>
 
@@ -91,6 +98,52 @@
 
       <button class="home-btn primary" id="pick-solo">🏏 Play Solo</button>
       <button class="home-btn room" id="pick-room">🌐 Multiplayer Room</button>
+      <button class="home-btn team" id="pick-team">👥 My Team (11 Players)</button>
+    </div>
+  </div>
+
+  <!-- TEAM BUILDER OVERLAY (11-Player Squad) -->
+  <div class="overlay" id="team-overlay" hidden>
+    <div class="panel team-panel">
+      <div class="panel-head">
+        <h2>👥 My Team (XI)</h2>
+        <button class="close-btn" id="team-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="team-meta-row">
+        <div class="field" style="flex:1">
+          <label for="team-name-in">Team Name</label>
+          <input class="text-input" id="team-name-in" maxlength="18" placeholder="Thunder XI">
+        </div>
+        <div class="field" style="width:82px">
+          <label for="team-code-in">Code</label>
+          <input class="text-input" id="team-code-in" maxlength="3" placeholder="THU" style="text-transform:uppercase;text-align:center;letter-spacing:.08em">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Jersey Kit Color</label>
+        <div class="kit-colors" id="kit-colors">
+          <button class="kit-swatch active" data-col="#ea580c" style="background:#ea580c" title="Orange"></button>
+          <button class="kit-swatch" data-col="#2563eb" style="background:#2563eb" title="Blue"></button>
+          <button class="kit-swatch" data-col="#eab308" style="background:#eab308" title="Gold"></button>
+          <button class="kit-swatch" data-col="#059669" style="background:#059669" title="Emerald"></button>
+          <button class="kit-swatch" data-col="#dc2626" style="background:#dc2626" title="Crimson"></button>
+          <button class="kit-swatch" data-col="#7c3aed" style="background:#7c3aed" title="Purple"></button>
+        </div>
+      </div>
+
+      <div class="squad-head">
+        <span>Playing XI <b id="squad-count">11/11</b></span>
+        <span style="font-size:10px;opacity:.7">Tap role to change · ⭐ Captain</span>
+      </div>
+      <div class="squad-list" id="squad-list"></div>
+
+      <div class="row-btns">
+        <button class="btn btn-ghost" id="btn-rand-team">🎲 Random XI</button>
+        <button class="btn btn-ghost" id="btn-reset-team">↺ Reset</button>
+      </div>
+      <button class="btn btn-gold" id="btn-save-team">💾 Save Team</button>
     </div>
   </div>
 
@@ -211,6 +264,7 @@
           <span id="cmp-p2-extra">0 balls</span>
         </div>
       </div>
+      <div id="sum-scorecard" class="scorecard-wrap" style="display:none"></div>
       <button class="btn btn-gold" id="sum-primary">Continue</button>
       <button class="btn btn-ghost" id="sum-secondary" style="height:42px;font-size:14px">Home</button>
     </div>
