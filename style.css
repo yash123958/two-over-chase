@@ -425,9 +425,7 @@ body{
     linear-gradient(180deg, rgba(6,13,24,.68) 0%, rgba(6,13,24,.42) 48%, rgba(6,13,24,.78) 100%);
   overflow-y:auto;
 }
-#room-overlay,#summary-overlay{
-  background:rgba(5,12,24,.82);
-}
+/* Modal backdrop overrides */
 .overlay[hidden]{display:none}
 
 .home-inner{
@@ -504,6 +502,130 @@ body{
   border:1px solid var(--border);
   color:#f1f5f9;
 }
+.home-btn.team{
+  background:rgba(15,31,56,.82);
+  border:1px solid rgba(245,185,66,.4);
+  color:#fde68a;
+  height:48px;
+  font-size:16px;
+}
+
+/* Live players strip under scoreboard */
+#players-strip{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:3px 10px;
+  border-radius:99px;
+  background:rgba(6,13,24,.72);
+  border:1px solid rgba(255,255,255,.12);
+  font-size:11px;
+  font-weight:700;
+  color:#e2e8f0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  align-self:center;
+  max-width:100%;
+}
+#players-strip b{color:#fde68a}
+#players-strip .ps-sep{opacity:.4}
+#players-strip .ps-bowl{color:#7dd3fc;margin-left:2px}
+
+/* Team Builder modal */
+#team-overlay,#room-overlay,#summary-overlay{
+  background:rgba(5,12,24,.86);
+}
+.team-panel{
+  max-height:92dvh;
+  padding:16px;
+  gap:10px;
+}
+.team-meta-row{display:flex;gap:8px}
+.kit-colors{display:flex;gap:8px;align-items:center}
+.kit-swatch{
+  width:32px;height:32px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.25);
+  cursor:pointer;padding:0;
+  transition:transform .12s, border-color .15s, box-shadow .15s;
+}
+.kit-swatch.active{
+  border-color:#fff;
+  transform:scale(1.15);
+  box-shadow:0 0 0 3px rgba(245,185,66,.55);
+}
+.squad-head{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+}
+.squad-head b{color:#6ee7b7}
+.squad-list{
+  display:flex;flex-direction:column;gap:5px;
+  max-height:38dvh;
+  overflow-y:auto;
+  padding-right:3px;
+}
+.squad-row{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:10px;
+  padding:4px 6px;
+}
+.sq-num{
+  width:22px;height:22px;border-radius:6px;
+  display:grid;place-items:center;
+  font-size:11px;font-weight:800;
+  background:rgba(255,255,255,.12);color:#fff;
+  flex-shrink:0;
+}
+.sq-name{
+  flex:1;min-width:0;height:30px;
+  border:1px solid transparent;border-radius:7px;
+  background:rgba(5,12,24,.45);color:#fff;
+  font-family:inherit;font-size:13px;font-weight:700;
+  padding:0 8px;outline:none;
+}
+.sq-name:focus{border-color:var(--gold)}
+.role-chip{
+  border:0;border-radius:7px;padding:4px 7px;min-width:44px;
+  font-size:10px;font-weight:800;letter-spacing:.04em;
+  cursor:pointer;color:#08111f;flex-shrink:0;
+}
+.role-chip.BAT{background:#fcd34d}
+.role-chip.WK{background:#c084fc}
+.role-chip.AR{background:#34d399}
+.role-chip.BOWL{background:#38bdf8}
+.cap-btn{
+  width:26px;height:26px;border-radius:7px;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.05);
+  color:#94a3b8;font-size:12px;cursor:pointer;padding:0;
+  display:grid;place-items:center;flex-shrink:0;
+}
+.cap-btn.active{
+  background:rgba(245,185,66,.28);border-color:#fbbf24;color:#fde047;
+}
+
+/* End-of-innings batting scorecard */
+.scorecard-wrap{
+  max-height:28dvh;
+  overflow-y:auto;
+  border-radius:12px;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(5,12,24,.55);
+}
+.scorecard-tbl{
+  width:100%;border-collapse:collapse;font-size:11px;
+}
+.scorecard-tbl th,.scorecard-tbl td{
+  padding:5px 7px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06);
+}
+.scorecard-tbl th{color:var(--muted);font-weight:800;text-transform:uppercase;font-size:9px;letter-spacing:.06em;position:sticky;top:0;background:#0a172b}
+.scorecard-tbl td.num,.scorecard-tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+.scorecard-tbl td small{display:block;font-size:9px;color:#94a3b8;font-weight:600}
+.scorecard-tbl tr:last-child td{border-bottom:0}
 
 /* Room Panel Modal */
 .panel{
