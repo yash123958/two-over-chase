@@ -1673,6 +1673,52 @@
     }
   }
 
+  // Shared circular stadium geometry & strict inside-boundary helper
+  function getGroundGeom(W, H) {
+    const m = W / 2;
+    const ms = Math.min(1, Math.max(0.68, W / 420));
+    const standH = H * 0.06;
+    const playTop = Math.max(standH + 16, H * (W < 520 ? 0.195 : 0.175));
+    const playBot = H * (W < 520 ? 0.855 : 0.865);
+    const bCenterY = (playTop + playBot) / 2;
+    const bRx = W * 0.455;
+    const bRy = Math.min((playBot - playTop) * 0.485, W * 0.66);
+    const hitY = bCenterY + bRy * 0.56;
+    const bowlerRelY = bCenterY - bRy * 0.56;
+    const topCreaseY = bowlerRelY + 6;
+    const pitchW = Math.min(108, bRx * 0.44);
+    return { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
+  }
+
+  function pointInBoundary(angle, distRatio) {
+    const W = getCanvasW(), H = getCanvasH();
+    const g0 = getGroundGeom(W, H);
+    const d = Math.max(0.18, Math.min(0.88, distRatio)); // STRICTLY BEFORE circular boundary rope!
+    const px = g0.m + Math.cos(angle) * g0.bRx * d;
+    const py = g0.bCenterY + Math.sin(angle) * g0.bRy * d;
+    return [px / W, py / H];
+  }
+
+  function pointAtBoundary(angle, distRatio) {
+    const W = getCanvasW(), H = getCanvasH();
+    const g0 = getGroundGeom(W, H);
+    const px = g0.m + Math.cos(angle) * g0.bRx * distRatio;
+    const py = g0.bCenterY + Math.sin(angle) * g0.bRy * distRatio;
+    return [px / W, py / H];
+  }
+
+  const F_ANGLES = [
+    [1.22, 0.58], // Short Third
+    [2.85, 0.72], // Point
+    [3.42, 0.64], // Cover
+    [3.92, 0.54], // Mid-Off
+    [5.50, 0.54], // Mid-On
+    [6.02, 0.64], // Mid-Wicket
+    [0.29, 0.72], // Square Leg
+    [4.12, 0.84], // Long Off (inside circular rope)
+    [5.30, 0.84]  // Long Leg (inside circular rope)
+  ];
+
   function swingNow() {
     if (!deliv || state !== 'ball') return;
     const now = performance.now();
@@ -1684,31 +1730,35 @@
     let res;
     const side = Math.random() < 0.5 ? 0 : 1;
     const fIdx = Math.floor(Math.random() * FIELDERS.length);
+    const [fAng, fDist] = F_ANGLES[fIdx] || [3.5, 0.65];
     const seq = deliv.seq;
 
     if (a <= 32) {
       swingPower = 1;
-      res = { seq, runs: 6, out: false, label: 'PERFECT!', msg: 'CRUSHED! Massive SIX over the ropes!', cls: 'gold', to: [side ? 0.84 : 0.16, -0.06], fieldIdx: side, chase: 0.7 };
+      const sixAng = side ? (4.95 + Math.random() * 0.55) : (3.85 + Math.random() * 0.55);
+      res = { seq, runs: 6, out: false, label: 'PERFECT!', msg: 'CRUSHED! Massive SIX over the ropes!', cls: 'gold', to: pointAtBoundary(sixAng, 1.18), fieldIdx: side ? 8 : 7, chase: 0.6 };
     } else if (a <= 64) {
       swingPower = 0.75;
-      res = { seq, runs: 4, out: false, label: 'GREAT!', msg: 'Raced to the boundary for FOUR!', cls: 'good', to: [side ? 0.99 : 0.01, 0.28 + Math.random() * 0.24], fieldIdx: side ? 3 : 2, chase: 0.75 };
+      const fourAng = side ? (5.55 + Math.random() * 0.75) : (3.05 + Math.random() * 0.75);
+      res = { seq, runs: 4, out: false, label: 'GREAT!', msg: 'Raced past the circular boundary for FOUR!', cls: 'good', to: pointAtBoundary(fourAng, 1.03), fieldIdx: side ? 6 : 1, chase: 0.78 };
     } else if (a <= 102) {
       swingPower = 0.5;
-      const ft = FIELDERS[fIdx];
-      const deepX = Math.max(0.06, Math.min(0.94, ft[0] + (side ? 0.08 : -0.08)));
-      const deepY = Math.max(0.16, Math.min(0.76, ft[1] + (Math.random() < 0.5 ? -0.10 : 0.08)));
-      startRunningPlay(seq, [deepX, deepY], fIdx, 'GOOD', 'In the gap! Tap RUN to take a run!', 1850);
+      // STRICTLY BEFORE the white circular boundary rope (dist 0.70–0.86) — so RUN! is only offered inside!
+      const gapAng = fAng + (Math.random() < 0.5 ? 0.22 : -0.22);
+      const gapDist = 0.70 + Math.random() * 0.16;
+      const landPt = pointInBoundary(gapAng, gapDist);
+      startRunningPlay(seq, landPt, fIdx, 'GOOD', 'Stopped before boundary! Tap RUN to run.', 1850);
       return;
     } else if (a <= 160) {
       swingPower = 0.3;
       const caught = Math.random() < (deliv.type === 'slow' ? 0.58 : 0.48);
       if (caught) {
-        res = { seq, runs: 0, out: 'catch', label: 'OUT!', msg: 'Mistimed in the air — CAUGHT!', cls: 'bad', to: FIELDERS[fIdx], fieldIdx: fIdx, chase: 0.95 };
+        res = { seq, runs: 0, out: 'catch', label: 'OUT!', msg: 'Mistimed in the air — CAUGHT!', cls: 'bad', to: pointInBoundary(fAng, fDist), fieldIdx: fIdx, chase: 0.95 };
       } else {
-        const ft = FIELDERS[fIdx];
-        const nearX = Math.max(0.08, Math.min(0.92, ft[0] + (side ? 0.04 : -0.04)));
-        const nearY = Math.max(0.22, Math.min(0.72, ft[1] + 0.03));
-        startRunningPlay(seq, [nearX, nearY], fIdx, 'EDGED', 'Safe! Tap RUN to run or hold crease.', 1350);
+        // Closer inside the 30-yard circle — quick single or risky 2nd run!
+        const nearDist = Math.max(0.36, Math.min(0.64, fDist - 0.05 + Math.random() * 0.1));
+        const nearPt = pointInBoundary(fAng + (side ? 0.1 : -0.1), nearDist);
+        startRunningPlay(seq, nearPt, fIdx, 'EDGED', 'Inside circle! Tap RUN to run or hold.', 1350);
         return;
       }
     } else {
@@ -2240,12 +2290,8 @@
     }
     g.restore();
 
-    // Sculpted Athletic Torso (gradient jersey, collar, side seams, stripe & number!)
-    const jGrd = g.createLinearGradient(-9.5, -34 + bs, 9.5, -14 + bs);
-    jGrd.addColorStop(0, shirtLite);
-    jGrd.addColorStop(0.5, shirt);
-    jGrd.addColorStop(1, shirtDark);
-    g.fillStyle = jGrd;
+    // Sculpted Athletic Torso (fast flat-shaded jersey — zero per-frame gradient allocations!)
+    g.fillStyle = shirt;
     g.beginPath();
     g.moveTo(-9.5, -32 + bs);
     g.quadraticCurveTo(0, -35 + bs, 9.5, -32 + bs);
@@ -2253,6 +2299,14 @@
     g.quadraticCurveTo(0, -12.5 + bs, -8.0, -14 + bs);
     g.closePath();
     g.fill();
+    // Subtle left highlight & right shadow for 3D athletic depth
+    g.fillStyle = shirtLite;
+    g.globalAlpha = 0.35;
+    g.fillRect(-7.5, -31 + bs, 4.5, 16);
+    g.fillStyle = shirtDark;
+    g.globalAlpha = 0.3;
+    g.fillRect(4.0, -31 + bs, 4.0, 16);
+    g.globalAlpha = 1;
 
     // Side seam panels & shoulder accent
     g.fillStyle = 'rgba(255,255,255,0.16)';
@@ -2271,24 +2325,19 @@
 
     // Tiny jersey number on chest/kit
     if (num) {
-      g.fillStyle = 'rgba(255,255,255,0.88)';
+      g.fillStyle = 'rgba(255,255,255,0.92)';
       g.font = '900 7.5px Outfit, system-ui, sans-serif';
       g.textAlign = 'center';
       g.fillText(String(num), 0, -17.5 + bs);
     }
 
-    // Neck + Shaded Head + Ears + Facial Detail
+    // Neck + Shaded Head + Ears + Facial Detail (fast solid shading)
     g.fillStyle = '#b4784d';
     g.fillRect(-2.6, -35.8 + bs, 5.2, 4.2);
-    // Ears
     oval(-6.3, -40.2 + bs, 1.5, 2.0, '#b97e54');
     oval(6.3, -40.2 + bs, 1.5, 2.0, '#b97e54');
-    // Face with warm lighting gradient
-    const fGrd = g.createRadialGradient(-2, -42.5 + bs, 1, 0, -40 + bs, 7.5);
-    fGrd.addColorStop(0, '#dba074');
-    fGrd.addColorStop(0.7, '#c68a5e');
-    fGrd.addColorStop(1, '#9d663f');
-    oval(0, -40.2 + bs, 6.4, 6.8, fGrd);
+    oval(0, -40.2 + bs, 6.4, 6.8, '#c68a5e');
+    oval(-1.8, -42.0 + bs, 3.0, 2.4, 'rgba(255,214,176,0.28)');
     // Eyes & eyebrows
     oval(-2.2, -40.4 + bs, 0.95, 1.05, '#0f172a');
     oval(2.2, -40.4 + bs, 0.95, 1.05, '#0f172a');
@@ -2300,13 +2349,9 @@
       g.beginPath(); g.arc(0, -41.5 + bs, 6.3, Math.PI * 1.05, -0.05); g.fill();
     }
 
-    // Helmet (with sheen, visor peak & triple-bar steel grille) OR Team Cap
+    // Helmet (fast shaded dome, sheen highlight, peak & triple-bar steel grille) OR Team Cap
     if (helmet) {
-      const hGrd = g.createRadialGradient(-3, -45.5 + bs, 1, 0, -42 + bs, 9);
-      hGrd.addColorStop(0, '#475569');
-      hGrd.addColorStop(0.55, '#1e293b');
-      hGrd.addColorStop(1, '#090f1d');
-      g.fillStyle = hGrd;
+      g.fillStyle = '#1e293b';
       g.beginPath();
       g.arc(0, -41.8 + bs, 7.9, Math.PI, 0);
       g.lineTo(7.9, -39.5 + bs);
@@ -2328,13 +2373,11 @@
       seg(-6.5, -39.5 + bs, -5.0, -35.0 + bs, '#64748b', 1.1);
       seg(6.5, -39.5 + bs, 5.0, -35.0 + bs, '#64748b', 1.1);
     } else {
-      const cGrd = g.createLinearGradient(-7, -48 + bs, 7, -42 + bs);
-      cGrd.addColorStop(0, shirtLite);
-      cGrd.addColorStop(1, shirtDark);
-      g.fillStyle = cGrd;
+      g.fillStyle = shirt;
       g.beginPath();
       g.arc(0, -42.0 + bs, 7.2, Math.PI, 0);
       g.fill();
+      oval(-2.2, -45.0 + bs, 3.0, 1.4, shirtLite);
       // Curved visor brim
       g.fillStyle = shirtDark;
       g.beginPath();
@@ -2408,14 +2451,123 @@
     }
   }
 
-  let _dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Offscreen static stadium cache (drawn ONCE on resize -> locked 60fps on mobile!)
+  const bgCanvas = document.createElement('canvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  let _dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  let _bgDirty = true;
+
+  function buildStadiumBg(W, H) {
+    const bw = Math.round(W * _dpr), bh = Math.round(H * _dpr);
+    bgCanvas.width = bw; bgCanvas.height = bh;
+    const b = bgCtx;
+    b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
+    const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+
+    // 1. Dark stadium surround bowl & apron
+    const apronGrd = b.createRadialGradient(m, bCenterY, bRx * 0.85, m, bCenterY, Math.max(W, H) * 0.68);
+    apronGrd.addColorStop(0, '#0f3d20');
+    apronGrd.addColorStop(0.7, '#081b11');
+    apronGrd.addColorStop(1, '#040a14');
+    b.fillStyle = apronGrd;
+    b.fillRect(0, 0, W, H);
+
+    // 2. Clipped circular stadium turf (baked once!)
+    b.save();
+    b.beginPath();
+    b.ellipse(m, bCenterY, bRx, bRy, 0, 0, Math.PI * 2);
+    b.clip();
+    const stripes = 11;
+    for (let i = 0; i < stripes; i++) {
+      b.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
+      b.fillRect(m - bRx + (i * (bRx * 2)) / stripes, bCenterY - bRy, (bRx * 2) / stripes + 1, bRy * 2);
+    }
+    for (let k = 1; k <= 4; k++) {
+      b.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
+      b.lineWidth = Math.max(12, bRx * 0.14);
+      b.beginPath();
+      b.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
+      b.stroke();
+    }
+    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.05);
+    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
+    outGrd.addColorStop(0.6, 'rgba(10,30,18,0.05)');
+    outGrd.addColorStop(1, 'rgba(4,12,24,0.34)');
+    b.fillStyle = outGrd;
+    b.fillRect(m - bRx, bCenterY - bRy, bRx * 2, bRy * 2);
+    b.restore();
+
+    // 3. Top stadium stand & warm floodlights
+    b.fillStyle = '#091426';
+    b.fillRect(0, 0, W, standH);
+    b.strokeStyle = 'rgba(245,185,66,0.4)';
+    b.lineWidth = 2;
+    b.beginPath(); b.moveTo(0, standH); b.lineTo(W, standH); b.stroke();
+    [0.08, 0.92].forEach(lx => {
+      const lg = b.createRadialGradient(W * lx, standH * 0.3, 2, W * lx, standH * 0.3, W * 0.42);
+      lg.addColorStop(0, 'rgba(255,250,220,0.42)');
+      lg.addColorStop(0.25, 'rgba(255,244,185,0.10)');
+      lg.addColorStop(1, 'rgba(255,244,185,0)');
+      b.fillStyle = lg;
+      b.fillRect(0, 0, W, H * 0.45);
+      b.fillStyle = '#fff9db';
+      b.beginPath(); b.arc(W * lx, standH * 0.3, 4.2, 0, Math.PI * 2); b.fill();
+    });
+
+    // 4. Circular LED perimeter ad-boards + white circular boundary rope + 30-yard circle
+    b.strokeStyle = '#0f2544';
+    b.lineWidth = 10;
+    b.beginPath(); b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, 0, Math.PI * 2); b.stroke();
+    const adCols = ['#f5b942', '#0ea5e9', '#10b981', '#ef4444', '#f8fafc'];
+    const segs = 20;
+    for (let s = 0; s < segs; s++) {
+      b.strokeStyle = adCols[s % adCols.length];
+      b.globalAlpha = 0.58;
+      b.lineWidth = 4;
+      b.beginPath();
+      b.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, (s / segs) * Math.PI * 2, ((s + 0.88) / segs) * Math.PI * 2);
+      b.stroke();
+    }
+    b.globalAlpha = 1;
+    b.strokeStyle = 'rgba(255,255,255,0.95)';
+    b.lineWidth = 3.8;
+    b.beginPath(); b.ellipse(m, bCenterY, bRx - 2, bRy - 2, 0, 0, Math.PI * 2); b.stroke();
+    b.save();
+    b.strokeStyle = 'rgba(255,255,255,0.42)';
+    b.lineWidth = 1.6;
+    b.setLineDash([7, 7]);
+    b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2); b.stroke();
+    b.restore();
+
+    // 5. Clay cricket pitch + scuff marks + white creases
+    const topPW = pitchW * 0.72, botPW = pitchW;
+    const pTop = bowlerRelY - bRy * 0.14, pBot = hitY + bRy * 0.24;
+    const pGrd = b.createLinearGradient(m, pTop, m, pBot);
+    pGrd.addColorStop(0, '#c9ab78'); pGrd.addColorStop(0.5, '#e3c794'); pGrd.addColorStop(1, '#cba972');
+    b.fillStyle = pGrd;
+    b.beginPath();
+    b.moveTo(m - topPW / 2, pTop); b.lineTo(m + topPW / 2, pTop);
+    b.lineTo(m + botPW / 2, pBot); b.lineTo(m - botPW / 2, pBot);
+    b.closePath(); b.fill();
+    b.strokeStyle = 'rgba(110,80,35,0.28)'; b.lineWidth = 1; b.stroke();
+    b.fillStyle = 'rgba(120,86,42,0.14)';
+    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.18, 14 * ms, 5 * ms, 0, 0, Math.PI * 2); b.fill();
+    b.beginPath(); b.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.84, 18 * ms, 6.5 * ms, 0, 0, Math.PI * 2); b.fill();
+    b.fillStyle = 'rgba(255,255,255,0.92)';
+    b.fillRect(m - topPW / 2 - 4, topCreaseY - 4, topPW + 8, 2.5);
+    b.fillRect(m - botPW / 2 - 10, hitY, botPW + 20, 4);
+    b.fillRect(m - botPW / 2 - 2, hitY - 10, 2.5, 36 * ms);
+    b.fillRect(m + botPW / 2 - 0.5, hitY - 10, 2.5, 36 * ms);
+    _bgDirty = false;
+  }
+
   function resizeCanvas() {
     const r = c.getBoundingClientRect();
-    _dpr = Math.min(window.devicePixelRatio || 1, 2);
+    _dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     _cw = Math.max(100, r.width);
     _ch = Math.max(100, r.height);
     const nw = Math.round(_cw * _dpr), nh = Math.round(_ch * _dpr);
-    if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; }
+    if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; _bgDirty = true; }
   }
   window.addEventListener('resize', resizeCanvas);
   if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stage);
@@ -2427,169 +2579,26 @@
 
     if (!c.width || !c.height) resizeCanvas();
     const W = _cw, H = _ch;
+    if (_bgDirty) buildStadiumBg(W, H);
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
-    const m = W / 2;
-    const ms = Math.min(1, Math.max(0.68, W / 420)); // responsive mobile scale!
-    const standH = H * 0.06;
+    const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+    const botPW = pitchW;
 
-    // Fit entire circular stadium cleanly BETWEEN floating top & bottom HUDs on every phone!
-    const playTop = Math.max(standH + 16, H * (W < 520 ? 0.195 : 0.175));
-    const playBot = H * (W < 520 ? 0.855 : 0.865);
-    const bCenterY = (playTop + playBot) / 2;
-    const bRx = W * 0.455;
-    const bRy = Math.min((playBot - playTop) * 0.485, W * 0.66);
+    // Blit pre-rendered stadium background in ONE ultra-fast GPU call!
+    g.drawImage(bgCanvas, 0, 0, W, H);
 
-    const hitY = bCenterY + bRy * 0.56;
-    const bowlerRelY = bCenterY - bRy * 0.56;
-    const topCreaseY = bowlerRelY + 6;
-    const pitchW = Math.min(108, bRx * 0.44);
-
-    // 1. Dark stadium surround bowl + lush circular mowed turf
-    g.fillStyle = '#06150c';
-    g.fillRect(0, 0, W, H);
-
-    // Outer stadium concrete apron & subtle turf glow
-    const apronGrd = g.createRadialGradient(m, bCenterY, bRx * 0.85, m, bCenterY, Math.max(W, H) * 0.68);
-    apronGrd.addColorStop(0, '#0f3d20');
-    apronGrd.addColorStop(0.7, '#081b11');
-    apronGrd.addColorStop(1, '#040a14');
-    g.fillStyle = apronGrd;
-    g.fillRect(0, 0, W, H);
-
-    // Clip to circular stadium ground for crisp mowed grass & concentric rings
-    g.save();
-    g.beginPath();
-    g.ellipse(m, bCenterY, bRx, bRy, 0, 0, Math.PI * 2);
-    g.clip();
-
-    // Alternating mowed vertical lawn stripes inside the circle
-    const stripes = 11;
-    for (let i = 0; i < stripes; i++) {
-      g.fillStyle = i % 2 ? '#1f7b37' : '#278e42';
-      g.fillRect(m - bRx + (i * (bRx * 2)) / stripes, bCenterY - bRy, (bRx * 2) / stripes + 1, bRy * 2);
-    }
-
-    // Subtle concentric circular stadium mowing rings
-    for (let k = 1; k <= 4; k++) {
-      g.strokeStyle = k % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.045)';
-      g.lineWidth = Math.max(12, bRx * 0.14);
-      g.beginPath();
-      g.ellipse(m, bCenterY, bRx * (k * 0.24), bRy * (k * 0.24), 0, 0, Math.PI * 2);
-      g.stroke();
-    }
-
-    // Bright floodlight radial turf lighting
-    const outGrd = g.createRadialGradient(m, bCenterY - bRy * 0.06, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.05);
-    outGrd.addColorStop(0, 'rgba(134,239,172,0.16)');
-    outGrd.addColorStop(0.6, 'rgba(10,30,18,0.05)');
-    outGrd.addColorStop(1, 'rgba(4,12,24,0.34)');
-    g.fillStyle = outGrd;
-    g.fillRect(m - bRx, bCenterY - bRy, bRx * 2, bRy * 2);
-    g.restore();
-
-    // 2. Top stadium stand silhouette + crowd dots + floodlights
-    g.fillStyle = '#091426';
-    g.fillRect(0, 0, W, standH);
-    g.strokeStyle = 'rgba(245,185,66,0.4)';
-    g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, standH); g.lineTo(W, standH); g.stroke();
-
+    // Subtle animated crowd wave on top stand
     crowdBoost = Math.max(0, crowdBoost - dt * 0.9);
     const crowdCols = ['#94a3b8', '#fde047', '#38bdf8', '#f87171', '#34d399', '#e2e8f0'];
-    for (let i = 0; i < 42; i++) {
-      const cx = (i + 0.5) * (W / 42);
-      const wave = Math.sin(now * 0.008 + i * 0.8) * (1.5 + crowdBoost * 5.5);
-      const cy = standH * 0.62 + (i % 2) * 8 + wave;
+    for (let i = 0; i < 32; i++) {
+      const cx = (i + 0.5) * (W / 32);
+      const wave = Math.sin(now * 0.008 + i * 0.8) * (1.2 + crowdBoost * 4.5);
       g.fillStyle = crowdCols[i % crowdCols.length];
-      g.globalAlpha = 0.32 + crowdBoost * 0.55;
-      g.beginPath(); g.arc(cx, cy, 2.2 + crowdBoost * 0.9, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 0.34 + crowdBoost * 0.52;
+      g.fillRect(cx - 1.8, standH * 0.58 + (i % 2) * 7 + wave, 3.6, 3.6);
     }
     g.globalAlpha = 1;
-
-    // Warm floodlight glow cones at top corners
-    [0.08, 0.92].forEach(lx => {
-      const lg = g.createRadialGradient(W * lx, standH * 0.3, 2, W * lx, standH * 0.3, W * 0.42);
-      lg.addColorStop(0, 'rgba(255,250,220,0.45)');
-      lg.addColorStop(0.25, 'rgba(255,244,185,0.12)');
-      lg.addColorStop(1, 'rgba(255,244,185,0)');
-      g.fillStyle = lg;
-      g.fillRect(0, 0, W, H * 0.45);
-      g.fillStyle = '#fff9db';
-      g.beginPath(); g.arc(W * lx, standH * 0.3, 4.5, 0, Math.PI * 2); g.fill();
-    });
-
-    // 3. Circular boundary cushion (broadcast ad-boards) + crisp white circular rope + 30-yard circle
-    g.save();
-    g.strokeStyle = '#0f2544';
-    g.lineWidth = 10;
-    g.beginPath();
-    g.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, 0, Math.PI * 2);
-    g.stroke();
-
-    // Segmented gold/cyan/white LED perimeter ribbon
-    const adCols = ['#f5b942', '#0ea5e9', '#10b981', '#ef4444', '#f8fafc'];
-    const segs = 20;
-    for (let s = 0; s < segs; s++) {
-      const a0 = (s / segs) * Math.PI * 2;
-      const a1 = ((s + 0.88) / segs) * Math.PI * 2;
-      g.strokeStyle = adCols[s % adCols.length];
-      g.globalAlpha = 0.55;
-      g.lineWidth = 4;
-      g.beginPath();
-      g.ellipse(m, bCenterY, bRx + 4, bRy + 4, 0, a0, a1);
-      g.stroke();
-    }
-    g.globalAlpha = 1;
-
-    // Crisp white circular boundary rope
-    g.strokeStyle = 'rgba(255,255,255,0.95)';
-    g.lineWidth = 3.8;
-    g.beginPath();
-    g.ellipse(m, bCenterY, bRx - 2, bRy - 2, 0, 0, Math.PI * 2);
-    g.stroke();
-
-    // Subtle inner 30-yard dashed circle
-    g.strokeStyle = 'rgba(255,255,255,0.42)';
-    g.lineWidth = 1.6;
-    g.setLineDash([7, 7]);
-    g.beginPath();
-    g.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2);
-    g.stroke();
-    g.restore();
-
-    // 4. Clay cricket pitch fitted proportionally inside the circular stadium
-    const topPW = pitchW * 0.72;
-    const botPW = pitchW;
-    const pTop = bowlerRelY - bRy * 0.14, pBot = hitY + bRy * 0.24;
-    const pGrd = g.createLinearGradient(m, pTop, m, pBot);
-    pGrd.addColorStop(0, '#c9ab78');
-    pGrd.addColorStop(0.5, '#e3c794');
-    pGrd.addColorStop(1, '#cba972');
-    g.fillStyle = pGrd;
-    g.beginPath();
-    g.moveTo(m - topPW / 2, pTop);
-    g.lineTo(m + topPW / 2, pTop);
-    g.lineTo(m + botPW / 2, pBot);
-    g.lineTo(m - botPW / 2, pBot);
-    g.closePath();
-    g.fill();
-    g.strokeStyle = 'rgba(110,80,35,0.28)';
-    g.lineWidth = 1;
-    g.stroke();
-
-    // Pitch scuff marks
-    g.fillStyle = 'rgba(120,86,42,0.14)';
-    g.beginPath(); g.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.18, 14 * ms, 5 * ms, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.84, 18 * ms, 6.5 * ms, 0, 0, Math.PI * 2); g.fill();
-
-    // Crease lines
-    g.fillStyle = 'rgba(255,255,255,0.92)';
-    g.fillRect(m - topPW / 2 - 4, topCreaseY - 4, topPW + 8, 2.5);
-    g.fillRect(m - botPW / 2 - 10, hitY, botPW + 20, 4);
-    // Return creases
-    g.fillRect(m - botPW / 2 - 2, hitY - 10, 2.5, 36 * ms);
-    g.fillRect(m + botPW / 2 - 0.5, hitY - 10, 2.5, 36 * ms);
 
     // Subtle aiming marker while bowler chooses line (room mode)
     if (mode === 'room' && myRole() === 'bowl' && state === 'choosing') {
@@ -2611,12 +2620,10 @@
       p = (now - deliv.t0) / deliv.dur;
       const proximity = Math.max(0, 1 - Math.abs(p - 1) * 4.2);
       if (proximity > 0) {
-        g.save();
-        g.fillStyle = `rgba(253,224,71,${0.25 + proximity * 0.65})`;
-        g.shadowColor = '#fde047';
-        g.shadowBlur = 16;
-        g.fillRect(m - botPW / 2 - 12, hitY - 2, botPW + 24, 8);
-        g.restore();
+        g.fillStyle = `rgba(253,224,71,${0.18 + proximity * 0.35})`;
+        g.fillRect(m - botPW / 2 - 14, hitY - 4, botPW + 28, 12);
+        g.fillStyle = `rgba(253,224,71,${0.32 + proximity * 0.65})`;
+        g.fillRect(m - botPW / 2 - 10, hitY - 1, botPW + 20, 6);
       }
       // Show pitch bounce marker
       const bx = m + deliv.line * 26 * deliv.bounce;
@@ -2628,18 +2635,7 @@
       }
     }
 
-    // 5. All 9 fielders placed neatly INSIDE the circular boundary oval!
-    const F_ANGLES = [
-      [1.22, 0.58], // Short Third
-      [2.85, 0.72], // Point
-      [3.42, 0.64], // Cover
-      [3.92, 0.54], // Mid-Off
-      [5.50, 0.54], // Mid-On
-      [6.02, 0.64], // Mid-Wicket
-      [0.29, 0.72], // Square Leg
-      [4.12, 0.86], // Long Off (near circular rope)
-      [5.30, 0.86]  // Long Leg (near circular rope)
-    ];
+    // 5. All 9 fielders placed neatly INSIDE the circular boundary oval! (uses top-level F_ANGLES)
     const shotK = shot ? Math.min(1, (now - shot.t) / shot.dur) : 0;
     FIELDERS.forEach((f, i) => {
       const [ang, dist] = F_ANGLES[i] || [0, 0.6];
@@ -2731,10 +2727,10 @@
         const tTop = 1 - tBot;
         batY = botCreaseY + (topCreaseY - botCreaseY) * tBot;
         runY = botCreaseY + (topCreaseY - botCreaseY) * tTop;
-        batX = m + 30 + (1 - tBot) * 10;
-        runX = m - 30 + tTop * 4;
-        batScale = 1.16 - tBot * 0.22;
-        runScale = 1.16 - tTop * 0.22;
+        batX = m + (28 + (1 - tBot) * 10) * ms;
+        runX = m + (-26 + tTop * 4) * ms;
+        batScale = (0.98 - tBot * 0.20) * ms;
+        runScale = (0.98 - tTop * 0.20) * ms;
         batRun = now * 0.036;
         runRun = now * 0.036 + 1.4;
         batIsRunning = true;
@@ -2759,12 +2755,16 @@
         const tTop = 1 - tBot;
         batY = botCreaseY + (topCreaseY - botCreaseY) * tBot;
         runY = botCreaseY + (topCreaseY - botCreaseY) * tTop;
-        batX = m + 30 + (1 - tBot) * 10;
-        runX = m - 30 + tTop * 4;
-        batScale = 1.16 - tBot * 0.22;
-        runScale = 1.16 - tTop * 0.22;
+        batX = m + (28 + (1 - tBot) * 10) * ms;
+        runX = m + (-26 + tTop * 4) * ms;
+        batScale = (0.98 - tBot * 0.20) * ms;
+        runScale = (0.98 - tTop * 0.20) * ms;
       }
 
+      // Hard anti-hang safety ceiling on runPlay (e.g., if tab slept)
+      if (now - rp.t0 > 7000) {
+        finishRunningPlay(false);
+      } else {
       // Advance fielder chase -> pickup -> throw (to WK if safe, or stumps if run out) -> brief settle
       const elapsed = now - rp.t0;
       if (rp.phase === 'chase' && elapsed >= rp.fielderDur) {
@@ -2807,6 +2807,7 @@
         }
       } else if (rp.phase === 'settle' && now - rp.settleT0 >= 360) {
         finishRunningPlay(rp.isRunOut);
+      }
       }
     }
 
@@ -3074,10 +3075,7 @@
       const mp = Math.max(0, Math.min(1.06, p * 0.87));
       const mx = bx + mp * bw;
       g.fillStyle = '#fff';
-      g.shadowColor = '#fff';
-      g.shadowBlur = 8;
       g.beginPath(); g.roundRect(mx - 3, by - 4, 6, bh + 8, 3); g.fill();
-      g.shadowBlur = 0;
     }
 
     requestAnimationFrame(draw);
