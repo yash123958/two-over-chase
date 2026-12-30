@@ -1774,7 +1774,7 @@
     const now = performance.now();
     sfx.bat(0.5);
     impactFlash = 1;
-    spawnSparks(getCanvasW() / 2, getCanvasH() * 0.66, '#fde047', 10);
+    spawnSparks(getCanvasW() / 2, getGroundGeom(getCanvasW(), getCanvasH()).hitY, '#fde047', 10);
     lastPopups.push({ text: label, x: 0.5, y: 0.69, t: now, color: '#a7f3d0' });
     runPlay = {
       seq,
@@ -1884,7 +1884,7 @@
         peak: res.runs === 6 ? 1.5 : res.runs === 4 ? 0.45 : res.out === 'catch' ? 0.9 : 0.2
       };
       impactFlash = 1;
-      spawnSparks(getCanvasW() / 2, getCanvasH() * 0.66, res.runs >= 6 ? '#fde047' : res.runs === 4 ? '#38bdf8' : '#ffffff', res.runs >= 4 ? 18 : 8);
+      spawnSparks(getCanvasW() / 2, getGroundGeom(getCanvasW(), getCanvasH()).hitY, res.runs >= 6 ? '#fde047' : res.runs === 4 ? '#38bdf8' : '#ffffff', res.runs >= 4 ? 18 : 8);
     }
 
     if (res.out) {
@@ -2572,6 +2572,9 @@
   window.addEventListener('resize', resizeCanvas);
   if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stage);
 
+  // Dynamic broadcast camera (tight pitch view while bowling/batting -> follows ball on hits!)
+  const cam = { x: 0, y: 0, zoom: 1.45, ready: false };
+
   let lastFrame = performance.now();
   function draw(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
@@ -2582,8 +2585,87 @@
     if (_bgDirty) buildStadiumBg(W, H);
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
-    const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+    const { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
     const botPW = pitchW;
+    const nearStumpsY = hitY + bRy * 0.16;
+    const wkY = hitY + bRy * 0.25;
+    const wkX = m - 34 * ms;
+
+    // --- COMPUTE DYNAMIC CAMERA TARGET ---
+    // Home = tight zoom so ONLY the big, bold pitch & immediate grass fill the viewport cleanly!
+    const playCenterY = (playTop + playBot) / 2;
+    const pitchTopY = bowlerRelY - 46 * ms;
+    const pitchBotY = wkY + 20 * ms;
+    const pitchSpanY = pitchBotY - pitchTopY;
+    const homeX = m;
+    const homeY = (pitchTopY + pitchBotY) / 2;
+    const homeZoom = Math.min(1.85, Math.max(1.25, (playBot - playTop) / pitchSpanY));
+
+    let camTx = homeX, camTy = homeY, camTZoom = homeZoom;
+    let isFollowing = false;
+
+    if (runPlay && state === 'running') {
+      const rp = runPlay;
+      isFollowing = true;
+      if (rp.phase === 'chase' || rp.phase === 'pickup') {
+        const bk = Math.min(1, (now - rp.t0) / rp.ballOutDur);
+        const ease = 1 - Math.pow(1 - bk, 1.7);
+        const bx = m + (rp.to[0] * W - m) * ease;
+        const by = hitY + (rp.to[1] * H - hitY) * ease;
+        camTx = m + (bx - m) * 0.80;
+        camTy = homeY + (by - homeY) * 0.80;
+        camTZoom = 1.18; // crisp view of running fielder + ball + circular rope!
+      } else if (rp.phase === 'throw') {
+        const tp = Math.min(1, (now - rp.throwT0) / rp.throwDur);
+        const fx0 = rp.to[0] * W, fy0 = rp.to[1] * H;
+        const tgtX = rp.throwTarget === 'stumps' ? m : wkX;
+        const tgtY = rp.throwTarget === 'stumps' ? nearStumpsY : wkY;
+        const bx = fx0 + (tgtX - fx0) * tp;
+        const by = fy0 + (tgtY - fy0) * tp;
+        camTx = m + (bx - m) * 0.65;
+        camTy = homeY + (by - homeY) * 0.65;
+        camTZoom = 1.18 + (homeZoom - 1.18) * tp; // smoothly zoom right back onto pitch/WK/stumps!
+      } else if (rp.phase === 'settle') {
+        camTx = m;
+        camTy = nearStumpsY - 12 * ms;
+        camTZoom = homeZoom;
+      }
+    } else if (shot) {
+      const k = Math.min(1, (now - shot.t) / shot.dur);
+      const ease = 1 - Math.pow(1 - k, 1.5);
+      const sx = m + (shot.to[0] * W - m) * ease;
+      const sy = hitY + (shot.to[1] * H - hitY) * ease;
+      isFollowing = true;
+      if (k < 0.85) {
+        camTx = m + (sx - m) * 0.78;
+        camTy = homeY + (sy - homeY) * 0.78;
+        camTZoom = shot.runs === 6 ? 1.02 : shot.runs === 4 ? 1.12 : 1.24;
+      } else {
+        // Hold briefly near the boundary / catch then glide back
+        camTx = m + (sx - m) * 0.55;
+        camTy = homeY + (sy - homeY) * 0.55;
+        camTZoom = 1.12;
+      }
+    }
+
+    if (!cam.ready) {
+      cam.x = camTx; cam.y = camTy; cam.zoom = camTZoom; cam.ready = true;
+    } else {
+      const lerpAmt = 1 - Math.exp(-dt * (isFollowing ? 6.2 : 4.0));
+      cam.x += (camTx - cam.x) * lerpAmt;
+      cam.y += (camTy - cam.y) * lerpAmt;
+      cam.zoom += (camTZoom - cam.zoom) * lerpAmt;
+    }
+
+    // Dark stadium surround fills any edge when camera pans near the outer rope
+    g.fillStyle = '#040a14';
+    g.fillRect(0, 0, W, H);
+
+    // --- ENTER WORLD CAMERA TRANSFORM ---
+    g.save();
+    g.translate(W / 2, playCenterY);
+    g.scale(cam.zoom, cam.zoom);
+    g.translate(-cam.x, -cam.y);
 
     // Blit pre-rendered stadium background in ONE ultra-fast GPU call!
     g.drawImage(bgCanvas, 0, 0, W, H);
@@ -2798,11 +2880,11 @@
             bowledAnim = { t: now, active: true };
             triggerShake();
             sfx.wicket();
-            spawnSparks(m, H * 0.76, '#fde68a', 14);
+            spawnSparks(m, nearStumpsY, '#fde68a', 14);
           } else {
             rp.throwTarget = 'wk';
             sfx.bounce();
-            spawnSparks(m - 28, H * 0.79, '#ffffff', 8);
+            spawnSparks(wkX + 4 * ms, wkY - 6 * ms, '#ffffff', 8);
           }
         }
       } else if (rp.phase === 'settle' && now - rp.settleT0 >= 360) {
@@ -2956,8 +3038,8 @@
       } else if (rp.phase === 'throw') {
         const tp = Math.min(1, (now - rp.throwT0) / rp.throwDur);
         const fx0 = rp.to[0] * W, fy0 = rp.to[1] * H;
-        const tgtX = rp.throwTarget === 'stumps' ? m : m - 28;
-        const tgtY = rp.throwTarget === 'stumps' ? H * 0.76 : H * 0.795;
+        const tgtX = rp.throwTarget === 'stumps' ? m : wkX + 4 * ms;
+        const tgtY = rp.throwTarget === 'stumps' ? nearStumpsY : wkY - 6 * ms;
         const tx = fx0 + (tgtX - fx0) * tp;
         const ty = fy0 + (tgtY - fy0) * tp;
         const hOff = Math.sin(tp * Math.PI) * 28;
@@ -2974,7 +3056,7 @@
         drawBall(tx, ty - hOff, 6.2, now * 0.045);
       } else if (rp.phase === 'settle' && !rp.isRunOut) {
         // Ball cleanly held in wicketkeeper's gloves
-        drawBall(m - 26, H * 0.795, 5.8, 0);
+        drawBall(wkX + 4 * ms, wkY - 6 * ms, 5.8, 0);
       }
     } else if (shot) {
       const k = Math.min(1, (now - shot.t) / shot.dur);
@@ -3024,6 +3106,9 @@
     }
     g.globalAlpha = 1;
 
+    // --- EXIT WORLD CAMERA TRANSFORM (HUD popups, banners & timing meter stay crisp in screen space!) ---
+    g.restore();
+
     // 11. Floating timing popup badges
     for (let i = lastPopups.length - 1; i >= 0; i--) {
       const pop = lastPopups[i];
@@ -3064,8 +3149,8 @@
 
     // 13. Subtle timing meter arc when ball approaching batter
     if (state === 'ball' && deliv && (mode !== 'room' || myRole() === 'bat')) {
-      const bw = Math.min(176, W * 0.48), bh = 8;
-      const bx = m - bw / 2, by = hitY + 26 * ms;
+      const bw = Math.min(190, W * 0.52), bh = 9;
+      const bx = m - bw / 2, by = H * 0.835;
       g.fillStyle = 'rgba(6,13,24,0.68)';
       g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 8); g.fill();
       // Zones (tighter skill-based sweet spot)
