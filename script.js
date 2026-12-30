@@ -22,11 +22,29 @@
   ];
   const FIELD_POS = ['Short Third', 'Point', 'Cover', 'Mid-Off', 'Mid-On', 'Mid-Wicket', 'Square Leg', 'Long Off', 'Long Leg'];
   const ROLES = ['BAT', 'WK', 'AR', 'BOWL'];
-  const NAME_POOL = [
-    'Arjun', 'Rohan', 'Kabir', 'Vikram', 'Aarav', 'Siddharth', 'Ishaan', 'Dev',
-    'Karan', 'Nikhil', 'Rahul', 'Aditya', 'Yash', 'Varun', 'Shubham', 'Manish',
-    'Harsh', 'Kunal', 'Mayank', 'Pranav', 'Rishabh', 'Tanmay', 'Akash', 'Deepak',
-    'Gaurav', 'Samar', 'Vivek', 'Aniket', 'Mohit', 'Nitin', 'Pankaj', 'Sagar'
+  // Real-inspired players with playful spelling twists (15-player selectable pool!)
+  const PLAYER_POOL_15 = [
+    { name: 'Virat Koli',     role: 'BAT'  },
+    { name: 'Rohit Shrma',    role: 'BAT'  },
+    { name: 'Shubman Gil',    role: 'BAT'  },
+    { name: 'Surya Ydav',     role: 'BAT'  },
+    { name: 'KL Rahull',      role: 'BAT'  },
+    { name: 'Rinku Sngh',     role: 'BAT'  },
+    { name: 'MS Doni',        role: 'WK'   },
+    { name: 'Rishabh Pnt',    role: 'WK'   },
+    { name: 'Sanju Samsn',    role: 'WK'   },
+    { name: 'Hardik Pndya',   role: 'AR'   },
+    { name: 'Ravindra Jdeja', role: 'AR'   },
+    { name: 'Axar Ptel',      role: 'AR'   },
+    { name: 'Jasprit Bumra',  role: 'BOWL' },
+    { name: 'Mohd Shami',     role: 'BOWL' },
+    { name: 'Kuldeep Ydav',   role: 'BOWL' }
+  ];
+  // Opponent pool (real-inspired international players with slight spelling twists)
+  const OPP_NAME_POOL = [
+    'Pat Cumins', 'Ben Stokz', 'Jos Butlr', 'Kane Wiliamson', 'Mitchell Strc',
+    'Glenn Maxwel', 'Rashid Khn', 'Babar Azm', 'Shaheen Afrdi', 'Trent Boultz',
+    'David Warnr', 'Travis Hed', 'Steve Smth', 'Kagiso Rabda', 'Heinrich Klasen'
   ];
   const OPP_PRESETS = [
     { name: 'Royal Challengers', code: 'RCB', color: '#dc2626' },
@@ -39,28 +57,16 @@
 
   function defaultTeam() {
     return {
-      name: 'Thunder XI',
-      code: 'THU',
-      color: '#ea580c',
-      captain: 0,
-      players: [
-        { name: 'Aarav',    role: 'BAT' },
-        { name: 'Rohan',    role: 'BAT' },
-        { name: 'Yash',     role: 'BAT' },
-        { name: 'Kabir',    role: 'BAT' },
-        { name: 'Ishaan',   role: 'WK'  },
-        { name: 'Dev',      role: 'AR'  },
-        { name: 'Karan',    role: 'AR'  },
-        { name: 'Vikram',   role: 'BOWL'},
-        { name: 'Nikhil',   role: 'BOWL'},
-        { name: 'Arjun',    role: 'BOWL'},
-        { name: 'Siddharth',role: 'BOWL'}
-      ]
+      name: 'Bharat XI',
+      code: 'BHR',
+      color: '#2563eb',
+      captain: 1,
+      players: PLAYER_POOL_15.slice(0, 11).map(p => ({ name: p.name, role: p.role }))
     };
   }
 
   function makeRandomTeam(preset) {
-    const pool = NAME_POOL.slice().sort(() => Math.random() - 0.5);
+    const pool = OPP_NAME_POOL.slice().sort(() => Math.random() - 0.5);
     const roles = ['BAT','BAT','BAT','BAT','WK','AR','AR','BOWL','BOWL','BOWL','BOWL'];
     const p = preset || OPP_PRESETS[Math.floor(Math.random() * OPP_PRESETS.length)];
     return {
@@ -88,15 +94,16 @@
   }
 
   let myTeam = defaultTeam();
+  let squadPool = PLAYER_POOL_15.map(p => ({ name: p.name, role: p.role }));
   try {
-    const saved = localStorage.getItem('toc-team-v1');
+    const saved = localStorage.getItem('toc-team-v2');
     if (saved) myTeam = sanitizeTeam(JSON.parse(saved));
   } catch (e) {}
   let oppTeam = makeRandomTeam(OPP_PRESETS.find(p => p.color !== myTeam.color) || OPP_PRESETS[1]);
 
   function saveMyTeam(t) {
     myTeam = sanitizeTeam(t);
-    try { localStorage.setItem('toc-team-v1', JSON.stringify(myTeam)); } catch (e) {}
+    try { localStorage.setItem('toc-team-v2', JSON.stringify(myTeam)); } catch (e) {}
   }
 
   function battingTeam() {
@@ -1151,29 +1158,73 @@
     $('home-overlay').hidden = false;
   });
 
+  // Clicking Play Solo opens Create Your Team (pick 11 from 15 or write custom) first!
   $('pick-solo').addEventListener('click', () => {
     sfx.click();
+    openTeamBuilderForSolo();
+  });
+
+  // ---------- 15-PLAYER POOL -> PLAYING XI TEAM BUILDER ----------
+  let draftTeam = null;
+  let customRole = 'BAT';
+
+  function startSoloMatchWithTeam() {
     mode = 'solo';
     oppTeam = makeRandomTeam(OPP_PRESETS.filter(p => p.color !== myTeam.color)[Math.floor(Math.random() * (OPP_PRESETS.length - 1))] || OPP_PRESETS[1]);
     rollRandomChallenge();
     resetMatchVars();
     state = 'idle';
     $('home-overlay').hidden = true;
+    $('team-overlay').hidden = true;
     setStatus(`${myTeam.code} vs ${oppTeam.code}: chase ${targetRuns} with ${maxW} wkt${maxW === 1 ? '' : 's'}!`, 'gold');
     updateControlsVisibility();
     updateActionBtn();
     hud();
-  });
+  }
 
-  // ---------- 11-PLAYER TEAM BUILDER ----------
-  let draftTeam = null;
+  function syncTeamCounters() {
+    const n = draftTeam.players.length;
+    const cnt = $('squad-count');
+    cnt.textContent = `${n}/11 XI`;
+    cnt.classList.toggle('warn', n !== 11);
+    $('xi-tab-num').textContent = n;
+    const btn = $('btn-save-team');
+    btn.textContent = n === 11 ? '🏏 Start Match (11/11)' : `Select ${11 - n} more (${n}/11)`;
+    btn.disabled = n !== 11;
+  }
 
-  function renderTeamEditor() {
-    $('team-name-in').value = draftTeam.name;
-    $('team-code-in').value = draftTeam.code;
-    document.querySelectorAll('#kit-colors .kit-swatch').forEach(sw => {
-      sw.classList.toggle('active', sw.dataset.col.toLowerCase() === draftTeam.color.toLowerCase());
+  function renderPoolGrid() {
+    const poolEl = $('pool-list');
+    poolEl.innerHTML = '';
+    const selectedNames = new Set(draftTeam.players.map(p => p.name.toLowerCase()));
+    squadPool.forEach((pl) => {
+      const isSel = selectedNames.has(pl.name.toLowerCase());
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pool-card' + (isSel ? ' selected' : '');
+      btn.innerHTML = `<span class="pname">${isSel ? '✓ ' : ''}${escHtml(pl.name)}</span><span class="prole ${pl.role}">${pl.role}</span>`;
+      btn.addEventListener('click', () => {
+        sfx.click();
+        const idx = draftTeam.players.findIndex(p => p.name.toLowerCase() === pl.name.toLowerCase());
+        if (idx >= 0) {
+          draftTeam.players.splice(idx, 1);
+          if (draftTeam.captain >= draftTeam.players.length) draftTeam.captain = 0;
+        } else {
+          if (draftTeam.players.length >= 11) {
+            toast('Already 11 selected! Remove one first.');
+            return;
+          }
+          draftTeam.players.push({ name: pl.name, role: pl.role });
+        }
+        renderPoolGrid();
+        renderXiList();
+        syncTeamCounters();
+      });
+      poolEl.appendChild(btn);
     });
+  }
+
+  function renderXiList() {
     const list = $('squad-list');
     list.innerHTML = '';
     draftTeam.players.forEach((pl, i) => {
@@ -1209,15 +1260,77 @@
         list.querySelectorAll('.cap-btn').forEach((b, j) => b.classList.toggle('active', j === draftTeam.captain));
       });
     });
-    $('squad-count').textContent = `${draftTeam.players.length}/11`;
   }
 
-  $('pick-team').addEventListener('click', () => {
-    sfx.click();
+  function renderTeamEditor() {
+    $('team-name-in').value = draftTeam.name;
+    $('team-code-in').value = draftTeam.code;
+    document.querySelectorAll('#kit-colors .kit-swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.col.toLowerCase() === draftTeam.color.toLowerCase());
+    });
+    renderPoolGrid();
+    renderXiList();
+    syncTeamCounters();
+  }
+
+  function openTeamBuilderForSolo() {
     draftTeam = sanitizeTeam(JSON.parse(JSON.stringify(myTeam)));
+    // Ensure any previously written custom players also appear in the pool
+    draftTeam.players.forEach(p => {
+      if (!squadPool.some(q => q.name.toLowerCase() === p.name.toLowerCase())) {
+        squadPool.unshift({ name: p.name, role: p.role });
+      }
+    });
+    // Default to Select (15) tab
+    document.querySelectorAll('[data-ttab]').forEach(b => b.classList.toggle('active', b.dataset.ttab === 'pool'));
+    $('ttab-pool').style.display = 'flex';
+    $('ttab-xi').style.display = 'none';
     renderTeamEditor();
     $('team-overlay').hidden = false;
+  }
+
+  document.querySelectorAll('[data-ttab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      document.querySelectorAll('[data-ttab]').forEach(b => b.classList.toggle('active', b === btn));
+      const isPool = btn.dataset.ttab === 'pool';
+      $('ttab-pool').style.display = isPool ? 'flex' : 'none';
+      $('ttab-xi').style.display = isPool ? 'none' : 'flex';
+      if (isPool) renderPoolGrid(); else renderXiList();
+    });
   });
+
+  $('custom-pl-role').addEventListener('click', () => {
+    sfx.click();
+    customRole = ROLES[(ROLES.indexOf(customRole) + 1) % ROLES.length];
+    $('custom-pl-role').textContent = customRole;
+    $('custom-pl-role').className = `role-chip ${customRole}`;
+  });
+
+  function addCustomPlayer() {
+    const raw = $('custom-pl-name').value.trim().slice(0, 14);
+    if (!raw) { toast('Write a player name first!'); return; }
+    sfx.click();
+    if (!squadPool.some(p => p.name.toLowerCase() === raw.toLowerCase())) {
+      squadPool.unshift({ name: raw, role: customRole });
+    }
+    if (!draftTeam.players.some(p => p.name.toLowerCase() === raw.toLowerCase())) {
+      if (draftTeam.players.length >= 11) {
+        draftTeam.players.pop(); // swap out last player so adding feels effortless
+        toast(`Added ${raw} (replaced #11)!`);
+      } else {
+        toast(`Added ${raw} to Playing XI!`);
+      }
+      draftTeam.players.push({ name: raw, role: customRole });
+    }
+    $('custom-pl-name').value = '';
+    renderPoolGrid();
+    renderXiList();
+    syncTeamCounters();
+  }
+  $('btn-add-custom').addEventListener('click', addCustomPlayer);
+  $('custom-pl-name').addEventListener('keydown', e => { if (e.key === 'Enter') addCustomPlayer(); });
+
   $('team-close').addEventListener('click', () => { sfx.click(); $('team-overlay').hidden = true; });
   $('team-name-in').addEventListener('input', e => {
     draftTeam.name = e.target.value;
@@ -1241,24 +1354,27 @@
   });
   $('btn-rand-team').addEventListener('click', () => {
     sfx.click();
-    const r = makeRandomTeam({ name: draftTeam.name || 'Thunder XI', code: draftTeam.code || 'THU', color: draftTeam.color });
-    draftTeam.players = r.players;
-    draftTeam.captain = r.captain;
+    const picked = squadPool.slice().sort(() => Math.random() - 0.5).slice(0, 11);
+    draftTeam.players = picked.map(p => ({ name: p.name, role: p.role }));
+    draftTeam.captain = 0;
     renderTeamEditor();
-    toast('🎲 Randomized Playing XI!');
+    toast('🎲 Picked 11 players randomly!');
   });
   $('btn-reset-team').addEventListener('click', () => {
     sfx.click();
+    squadPool = PLAYER_POOL_15.map(p => ({ name: p.name, role: p.role }));
     draftTeam = defaultTeam();
     delete $('team-code-in').dataset.edited;
     renderTeamEditor();
   });
   $('btn-save-team').addEventListener('click', () => {
+    if (draftTeam.players.length !== 11) {
+      toast(`Please select ${11 - draftTeam.players.length} more player(s)!`);
+      return;
+    }
     sfx.click();
     saveMyTeam(draftTeam);
-    $('team-overlay').hidden = true;
-    toast(`Saved ${myTeam.name} (${myTeam.code})!`);
-    hud();
+    startSoloMatchWithTeam();
   });
 
   $('pick-room').addEventListener('click', () => {

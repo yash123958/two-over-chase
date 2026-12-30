@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -98,52 +98,67 @@
 
       <button class="home-btn primary" id="pick-solo">🏏 Play Solo</button>
       <button class="home-btn room" id="pick-room">🌐 Multiplayer Room</button>
-      <button class="home-btn team" id="pick-team">👥 My Team (11 Players)</button>
     </div>
   </div>
 
-  <!-- TEAM BUILDER OVERLAY (11-Player Squad) -->
+  <!-- TEAM BUILDER OVERLAY (Shown when clicking Play Solo: Pick 11 from 15 or write names) -->
   <div class="overlay" id="team-overlay" hidden>
     <div class="panel team-panel">
       <div class="panel-head">
-        <h2>👥 My Team (XI)</h2>
+        <h2>🏏 Create Your Team</h2>
         <button class="close-btn" id="team-close" aria-label="Close">✕</button>
       </div>
 
       <div class="team-meta-row">
         <div class="field" style="flex:1">
           <label for="team-name-in">Team Name</label>
-          <input class="text-input" id="team-name-in" maxlength="18" placeholder="Thunder XI">
+          <input class="text-input" id="team-name-in" maxlength="18" placeholder="Bharat XI">
         </div>
-        <div class="field" style="width:82px">
+        <div class="field" style="width:76px">
           <label for="team-code-in">Code</label>
-          <input class="text-input" id="team-code-in" maxlength="3" placeholder="THU" style="text-transform:uppercase;text-align:center;letter-spacing:.08em">
+          <input class="text-input" id="team-code-in" maxlength="3" placeholder="BHR" style="text-transform:uppercase;text-align:center;letter-spacing:.08em">
         </div>
       </div>
 
-      <div class="field">
-        <label>Jersey Kit Color</label>
-        <div class="kit-colors" id="kit-colors">
-          <button class="kit-swatch active" data-col="#ea580c" style="background:#ea580c" title="Orange"></button>
-          <button class="kit-swatch" data-col="#2563eb" style="background:#2563eb" title="Blue"></button>
-          <button class="kit-swatch" data-col="#eab308" style="background:#eab308" title="Gold"></button>
-          <button class="kit-swatch" data-col="#059669" style="background:#059669" title="Emerald"></button>
-          <button class="kit-swatch" data-col="#dc2626" style="background:#dc2626" title="Crimson"></button>
-          <button class="kit-swatch" data-col="#7c3aed" style="background:#7c3aed" title="Purple"></button>
-        </div>
+      <div class="kit-colors" id="kit-colors">
+        <button class="kit-swatch active" data-col="#2563eb" style="background:#2563eb" title="Blue"></button>
+        <button class="kit-swatch" data-col="#ea580c" style="background:#ea580c" title="Orange"></button>
+        <button class="kit-swatch" data-col="#eab308" style="background:#eab308" title="Gold"></button>
+        <button class="kit-swatch" data-col="#059669" style="background:#059669" title="Emerald"></button>
+        <button class="kit-swatch" data-col="#dc2626" style="background:#dc2626" title="Crimson"></button>
+        <button class="kit-swatch" data-col="#7c3aed" style="background:#7c3aed" title="Purple"></button>
+        <span class="xi-counter" id="squad-count">11/11 XI</span>
       </div>
 
-      <div class="squad-head">
-        <span>Playing XI <b id="squad-count">11/11</b></span>
-        <span style="font-size:10px;opacity:.7">Tap role to change · ⭐ Captain</span>
+      <div class="tabs">
+        <button class="tab-btn active" data-ttab="pool">Select (15)</button>
+        <button class="tab-btn" data-ttab="xi">Edit XI (<span id="xi-tab-num">11</span>)</button>
       </div>
-      <div class="squad-list" id="squad-list"></div>
+
+      <!-- Tab 1: Pick from 15 real-style players or write custom -->
+      <div id="ttab-pool" style="display:flex;flex-direction:column;gap:8px">
+        <div class="add-player-row">
+          <input class="text-input" id="custom-pl-name" maxlength="14" placeholder="Write player name…" style="height:36px;font-size:13px">
+          <button class="role-chip BAT" id="custom-pl-role" title="Tap to change role">BAT</button>
+          <button class="btn btn-emerald" id="btn-add-custom" style="width:auto;height:36px;padding:0 12px;font-size:13px">+ Add</button>
+        </div>
+        <div class="pool-grid" id="pool-list"></div>
+      </div>
+
+      <!-- Tab 2: Rename / set roles / captain for chosen 11 -->
+      <div id="ttab-xi" style="display:none;flex-direction:column;gap:6px">
+        <div class="squad-head">
+          <span>Playing XI</span>
+          <span style="font-size:10px;opacity:.7">Tap role · ★ Captain</span>
+        </div>
+        <div class="squad-list" id="squad-list"></div>
+      </div>
 
       <div class="row-btns">
-        <button class="btn btn-ghost" id="btn-rand-team">🎲 Random XI</button>
+        <button class="btn btn-ghost" id="btn-rand-team">🎲 Random 11</button>
         <button class="btn btn-ghost" id="btn-reset-team">↺ Reset</button>
       </div>
-      <button class="btn btn-gold" id="btn-save-team">💾 Save Team</button>
+      <button class="btn btn-gold" id="btn-save-team">🏏 Start Match (11/11)</button>
     </div>
   </div>
 
@@ -274,6 +289,6 @@
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" defer></script>
-<script src="script.js" defer></script>
+<script src="script.js?v=4" defer></script>
 </body>
 </html>

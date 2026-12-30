@@ -835,6 +835,57 @@ body{
 .cmp-card b{display:block;font-family:'Outfit',system-ui,sans-serif;font-size:28px;font-weight:900;color:#fff;margin:2px 0}
 .cmp-card span{font-size:11px;font-weight:700;color:#94a3b8}
 
+.xi-counter{
+  margin-left:auto;
+  font-size:11px;font-weight:800;
+  padding:4px 9px;border-radius:99px;
+  background:rgba(16,185,129,.2);color:#6ee7b7;
+  border:1px solid rgba(16,185,129,.45);
+}
+.xi-counter.warn{
+  background:rgba(245,185,66,.2);color:#fde68a;
+  border-color:rgba(245,185,66,.45);
+}
+.add-player-row{
+  display:flex;align-items:center;gap:6px;
+}
+.pool-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:5px;
+  max-height:33dvh;
+  overflow-y:auto;
+  padding-right:2px;
+}
+.pool-card{
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+  padding:7px 8px;
+  border-radius:10px;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.05);
+  color:#e2e8f0;
+  font-family:inherit;
+  font-size:12px;font-weight:700;
+  text-align:left;
+  cursor:pointer;
+  transition:transform .1s, border-color .14s, background .14s;
+}
+.pool-card:active{transform:scale(.96)}
+.pool-card .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.pool-card .prole{
+  font-size:9px;font-weight:800;padding:2px 5px;border-radius:5px;color:#08111f;flex-shrink:0;
+}
+.pool-card .prole.BAT{background:#fcd34d}
+.pool-card .prole.WK{background:#c084fc}
+.pool-card .prole.AR{background:#34d399}
+.pool-card .prole.BOWL{background:#38bdf8}
+.pool-card.selected{
+  border-color:rgba(16,185,129,.7);
+  background:rgba(16,185,129,.16);
+  color:#fff;
+  box-shadow:0 0 0 1px rgba(16,185,129,.25) inset;
+}
+
 /* Toast notification */
 #toast{
   position:fixed;
