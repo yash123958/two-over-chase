@@ -313,6 +313,8 @@
   let bowlerCountdownId = null;
   let bowlerSecsLeft = 8;
   let selectedType = 'fast';
+  let shotDir = 'str'; // 'off' | 'str' | 'leg'
+  let shotLoft = false; // false = GROUND (safe carpet shots), true = LOFT (power/sixes)
 
   // Animation state
   let swingAt = -9999;
@@ -1095,6 +1097,9 @@
     $('react-bar').classList.toggle('show', mode === 'room');
     const showBowl = mode === 'room' && myRole() === 'bowl' && state === 'choosing';
     $('bowl-controls').classList.toggle('show', showBowl);
+    const isBattingTurn = mode !== 'room' || myRole() === 'bat';
+    const showBat = isBattingTurn && (state === 'wait' || state === 'ball' || state === 'choosing');
+    $('bat-controls').classList.toggle('show', showBat);
   }
 
   function updateActionBtn() {
@@ -1725,6 +1730,23 @@
     [5.30, 0.84]  // Long Leg (inside circular rope)
   ];
 
+  function pickCricketShot(dir, loft, isBoundary) {
+    if (loft) {
+      if (dir === 'off') return isBoundary ? (Math.random() < 0.5 ? 'INSIDE-OUT' : 'LOFTED COVER') : 'UPPER CUT';
+      if (dir === 'leg') return isBoundary ? (Math.random() < 0.5 ? 'PULL SHOT' : 'SLOG SWEEP') : 'HOICK';
+      return isBoundary ? (Math.random() < 0.5 ? 'LOFTED DRIVE' : 'HELICOPTER') : 'LOFTED SHOT';
+    }
+    if (dir === 'off') return Math.random() < 0.5 ? 'COVER DRIVE' : 'SQUARE CUT';
+    if (dir === 'leg') return Math.random() < 0.5 ? 'FLICK SHOT' : 'ON DRIVE';
+    return Math.random() < 0.5 ? 'STRAIGHT DRIVE' : 'PUNCH DRIVE';
+  }
+
+  function shotAngleForDir(dir) {
+    if (dir === 'off') return 2.95 + Math.random() * 0.95; // Left / Off-side (Point, Cover, Long Off)
+    if (dir === 'leg') return 5.45 + Math.random() * 0.85; // Right / Leg-side (Mid-wicket, Square Leg, Fine Leg)
+    return 4.35 + Math.random() * 0.72;                    // Straight past bowler
+  }
+
   function swingNow() {
     if (!deliv || state !== 'ball') return;
     const now = performance.now();
@@ -1733,43 +1755,137 @@
     swingAt = now;
     sfx.swing();
 
-    let res;
-    const side = Math.random() < 0.5 ? 0 : 1;
-    const fIdx = Math.floor(Math.random() * FIELDERS.length);
-    const [fAng, fDist] = F_ANGLES[fIdx] || [3.5, 0.65];
-    const seq = deliv.seq;
+    // Real cricket line-matching bonus: playing OFF to off-side ball / LEG to leg-side ball rewards timing!
+    const line = deliv.line || 0;
+    const lineBonus =
+      (shotDir === 'off' && line < -0.22) || (shotDir === 'leg' && line > 0.22) || (shotDir === 'str' && Math.abs(line) <= 0.3)
+        ? 7
+        : ((shotDir === 'off' && line > 0.35) || (shotDir === 'leg' && line < -0.35))
+          ? -6
+          : 0;
+    const effA = Math.max(0, a - lineBonus);
 
-    if (a <= 32) {
-      swingPower = 1;
-      const sixAng = side ? (4.95 + Math.random() * 0.55) : (3.85 + Math.random() * 0.55);
-      res = { seq, runs: 6, out: false, label: 'PERFECT!', msg: 'CRUSHED! Massive SIX over the ropes!', cls: 'gold', to: pointAtBoundary(sixAng, 1.18), fieldIdx: side ? 8 : 7, chase: 0.6 };
-    } else if (a <= 64) {
-      swingPower = 0.75;
-      const fourAng = side ? (5.55 + Math.random() * 0.75) : (3.05 + Math.random() * 0.75);
-      res = { seq, runs: 4, out: false, label: 'GREAT!', msg: 'Raced past the circular boundary for FOUR!', cls: 'good', to: pointAtBoundary(fourAng, 1.03), fieldIdx: side ? 6 : 1, chase: 0.78 };
-    } else if (a <= 102) {
-      swingPower = 0.5;
-      // STRICTLY BEFORE the white circular boundary rope (dist 0.70–0.86) — so RUN! is only offered inside!
-      const gapAng = fAng + (Math.random() < 0.5 ? 0.22 : -0.22);
-      const gapDist = 0.70 + Math.random() * 0.16;
-      const landPt = pointInBoundary(gapAng, gapDist);
-      startRunningPlay(seq, landPt, fIdx, 'GOOD', 'Stopped before boundary! Tap RUN to run.', 1850);
-      return;
-    } else if (a <= 160) {
-      swingPower = 0.3;
-      const caught = Math.random() < (deliv.type === 'slow' ? 0.58 : 0.48);
-      if (caught) {
-        res = { seq, runs: 0, out: 'catch', label: 'OUT!', msg: 'Mistimed in the air — CAUGHT!', cls: 'bad', to: pointInBoundary(fAng, fDist), fieldIdx: fIdx, chase: 0.95 };
+    let res;
+    const seq = deliv.seq;
+    const ang = shotAngleForDir(shotDir);
+    const fIdx = shotDir === 'off' ? (Math.random() < 0.5 ? 1 : 2) : shotDir === 'leg' ? (Math.random() < 0.5 ? 5 : 6) : (Math.random() < 0.5 ? 3 : 4);
+    const [fAng, fDist] = F_ANGLES[fIdx] || [3.5, 0.65];
+
+    if (!shotLoft) {
+      // GROUNDED SHOT MODE — authentic carpet-skimming drives & cuts that race for FOUR!
+      if (effA <= 62) {
+        swingPower = 0.85;
+        const shotName = pickCricketShot(shotDir, false, true);
+        const oneBounce = effA <= 24 && Math.random() < 0.22;
+        res = {
+          seq, runs: 4, out: false,
+          grounded: !oneBounce,
+          oneBounce,
+          shotName,
+          label: shotName,
+          msg: oneBounce
+            ? `${shotName}! One bounce and over the rope — FOUR!`
+            : `${shotName}! Screams along the carpet for FOUR!`,
+          cls: 'good',
+          to: pointAtBoundary(ang, 1.04),
+          fieldIdx: fIdx,
+          chase: 0.72
+        };
+      } else if (effA <= 108) {
+        swingPower = 0.6;
+        const shotName = pickCricketShot(shotDir, false, false);
+        // Real cricket thriller: well-placed gap shots sometimes beat the diving fielder to the boundary!
+        if (Math.random() < 0.38) {
+          res = {
+            seq, runs: 4, out: false,
+            grounded: true,
+            oneBounce: false,
+            shotName,
+            label: shotName,
+            msg: `${shotName} splits the gap and races away — FOUR!`,
+            cls: 'good',
+            to: pointAtBoundary(ang, 1.04),
+            fieldIdx: fIdx,
+            chase: 0.88
+          };
+        } else {
+          const gapDist = 0.68 + Math.random() * 0.17;
+          const landPt = pointInBoundary(ang, gapDist);
+          startRunningPlay(seq, landPt, fIdx, shotName, `${shotName} in the gap! Tap RUN to sprint.`, 1920);
+          return;
+        }
+      } else if (effA <= 165) {
+        swingPower = 0.32;
+        const caught = Math.random() < (deliv.type === 'slow' ? 0.30 : 0.22); // Grounded = safer!
+        if (caught) {
+          res = { seq, runs: 0, out: 'catch', label: 'OUT!', msg: 'Chipped gently to the fielder — CAUGHT!', cls: 'bad', to: pointInBoundary(fAng, fDist), fieldIdx: fIdx, chase: 0.95 };
+        } else {
+          const nearDist = Math.max(0.36, Math.min(0.64, fDist - 0.04 + Math.random() * 0.1));
+          const nearPt = pointInBoundary(ang, nearDist);
+          startRunningPlay(seq, nearPt, fIdx, 'SOFT PUSH', 'Dropped safely inside! Tap RUN for a quick single.', 1420);
+          return;
+        }
       } else {
-        // Closer inside the 30-yard circle — quick single or risky 2nd run!
-        const nearDist = Math.max(0.36, Math.min(0.64, fDist - 0.05 + Math.random() * 0.1));
-        const nearPt = pointInBoundary(fAng + (side ? 0.1 : -0.1), nearDist);
-        startRunningPlay(seq, nearPt, fIdx, 'EDGED', 'Inside circle! Tap RUN to run or hold.', 1350);
-        return;
+        swingPower = 0.15;
+        res = buildMissResult(err < 0 ? 'Too early' : 'Too late', seq);
       }
     } else {
-      swingPower = 0.15;
-      res = buildMissResult(err < 0 ? 'Too early' : 'Too late', seq);
+      // LOFTED SHOT MODE — power hitting for SIXes & aerial boundaries (higher catch risk!)
+      if (effA <= 36) {
+        swingPower = 1;
+        const shotName = pickCricketShot(shotDir, true, true);
+        res = {
+          seq, runs: 6, out: false,
+          grounded: false,
+          oneBounce: false,
+          shotName,
+          label: `${shotName}!`,
+          msg: `CRUSHED! ${shotName} sails over the ropes for SIX!`,
+          cls: 'gold',
+          to: pointAtBoundary(ang, 1.18),
+          fieldIdx: shotDir === 'leg' ? 8 : 7,
+          chase: 0.56
+        };
+      } else if (effA <= 70) {
+        swingPower = 0.8;
+        const shotName = pickCricketShot(shotDir, true, true);
+        const oneBounce = Math.random() < 0.72;
+        res = {
+          seq, runs: 4, out: false,
+          grounded: !oneBounce,
+          oneBounce,
+          shotName,
+          label: shotName,
+          msg: oneBounce
+            ? `${shotName}! One bounce past the red-blue line — FOUR!`
+            : `${shotName}! Bullet flat FOUR!`,
+          cls: 'good',
+          to: pointAtBoundary(ang, 1.05),
+          fieldIdx: fIdx,
+          chase: 0.74
+        };
+      } else if (effA <= 108) {
+        swingPower = 0.52;
+        const shotName = pickCricketShot(shotDir, true, false);
+        const gapDist = 0.70 + Math.random() * 0.16;
+        const landPt = pointInBoundary(ang, gapDist);
+        startRunningPlay(seq, landPt, fIdx, shotName, `${shotName} falls safe! Tap RUN to sprint.`, 1850);
+        return;
+      } else if (effA <= 165) {
+        swingPower = 0.3;
+        const caught = Math.random() < (deliv.type === 'slow' ? 0.66 : 0.56); // Lofted = riskier!
+        if (caught) {
+          res = { seq, runs: 0, out: 'catch', label: 'OUT!', msg: 'Skied high in the air — CAUGHT!', cls: 'bad', to: pointInBoundary(fAng, fDist), fieldIdx: fIdx, chase: 0.95 };
+        } else {
+          const nearDist = Math.max(0.38, Math.min(0.65, fDist - 0.04 + Math.random() * 0.1));
+          const nearPt = pointInBoundary(ang, nearDist);
+          startRunningPlay(seq, nearPt, fIdx, 'MISTIMED', 'Drops in no-man’s land! Tap RUN or hold.', 1380);
+          return;
+        }
+      } else {
+        swingPower = 0.15;
+        res = buildMissResult(err < 0 ? 'Too early' : 'Too late', seq);
+      }
     }
 
     if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT' }, res));
@@ -1880,14 +1996,20 @@
     if (!skipReplay && (res.runs > 0 || res.out === 'catch')) {
       const power = res.runs === 6 ? 1 : res.runs === 4 ? 0.75 : 0.35;
       sfx.bat(power);
+      const isGrounded = !!res.grounded;
+      const isOneBounce = !!res.oneBounce;
       shot = {
         t: now,
         to: res.to || [0.5, 0.1],
         fieldIdx: res.fieldIdx || 0,
         chase: res.chase || 0.7,
         runs: res.runs,
-        dur: res.runs === 6 ? 880 : res.runs === 4 ? 760 : 620,
-        peak: res.runs === 6 ? 1.5 : res.runs === 4 ? 0.45 : res.out === 'catch' ? 0.9 : 0.2
+        grounded: isGrounded,
+        oneBounce: isOneBounce,
+        bounced1: false,
+        bounced2: false,
+        dur: res.runs === 6 ? 980 : (res.runs === 4 && isGrounded) ? 1080 : res.runs === 4 ? 900 : 650,
+        peak: res.runs === 6 ? 1.55 : isOneBounce ? 0.56 : isGrounded ? 0.18 : res.out === 'catch' ? 0.9 : 0.2
       };
       impactFlash = 1;
       spawnSparks(getCanvasW() / 2, getGroundGeom(getCanvasW(), getCanvasH()).hitY, res.runs >= 6 ? '#fde047' : res.runs === 4 ? '#38bdf8' : '#ffffff', res.runs >= 4 ? 18 : 8);
@@ -2803,12 +2925,12 @@
       if (k < 0.85) {
         camTx = m + (sx - m) * 0.78;
         camTy = homeY + (sy - homeY) * 0.78;
-        camTZoom = shot.runs === 6 ? 1.02 : shot.runs === 4 ? 1.12 : 1.24;
+        camTZoom = shot.runs === 6 ? 1.02 : (shot.runs === 4 && shot.grounded) ? 1.20 : shot.runs === 4 ? 1.12 : 1.24;
       } else {
         // Hold briefly near the boundary / catch then glide back
         camTx = m + (sx - m) * 0.55;
         camTy = homeY + (sy - homeY) * 0.55;
-        camTZoom = 1.12;
+        camTZoom = shot.grounded ? 1.16 : 1.12;
       }
     }
 
@@ -3192,13 +3314,20 @@
       const rp = runPlay;
       if (rp.phase === 'chase' || rp.phase === 'pickup') {
         const bk = Math.min(1, (now - rp.t0) / rp.ballOutDur);
-        const ease = 1 - Math.pow(1 - bk, 1.7);
+        const ease = 1 - Math.pow(1 - bk, 1.85);
         const bx = m + (rp.to[0] * W - m) * ease;
         const by = hitY + (rp.to[1] * H - hitY) * ease;
-        const hOff = bk < 1 ? Math.sin(bk * Math.PI) * 18 : 0;
-        g.fillStyle = 'rgba(0,0,0,0.3)';
+        // Authentic grounded 2-bounce skip-and-roll toward the fielder!
+        let hOff = 0;
+        if (bk < 0.36) hOff = Math.sin((bk / 0.36) * Math.PI) * 14;
+        else if (bk < 0.62) hOff = Math.sin(((bk - 0.36) / 0.26) * Math.PI) * 6.5;
+        else if (bk < 0.78) hOff = Math.sin(((bk - 0.62) / 0.16) * Math.PI) * 2.5;
+        if (bk < 0.96 && hOff < 1.2 && Math.random() < 0.28) {
+          particles.push({ x: bx, y: by + 2, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 10, r: 1.8, color: 'rgba(220,245,205,0.65)', life: 0.22, t: 0, g: 24 });
+        }
+        g.fillStyle = 'rgba(0,0,0,0.32)';
         g.beginPath(); g.ellipse(bx, by + 2, 5.5, 2.5, 0, 0, Math.PI * 2); g.fill();
-        drawBall(bx, by - hOff, 5.8, now * 0.03);
+        drawBall(bx, by - hOff, 5.8, now * 0.036);
       } else if (rp.phase === 'throw') {
         const tp = Math.min(1, (now - rp.throwT0) / rp.throwDur);
         const fx0 = rp.to[0] * W, fy0 = rp.to[1] * H;
@@ -3224,17 +3353,62 @@
       }
     } else if (shot) {
       const k = Math.min(1, (now - shot.t) / shot.dur);
-      const ease = 1 - Math.pow(1 - k, 1.5);
+      const ease = shot.grounded ? (1 - Math.pow(1 - k, 1.28)) : (1 - Math.pow(1 - k, 1.5));
       const sx = m + (shot.to[0] * W - m) * ease;
       const sy = hitY + (shot.to[1] * H - hitY) * ease;
-      const hOff = Math.sin(k * Math.PI) * 58 * shot.peak;
-      const br = 6 + Math.sin(k * Math.PI) * 4.5 * shot.peak;
-      if (shot.runs >= 4 && k < 0.95) {
-        particles.push({ x: sx, y: sy - hOff, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18, r: 2.8, color: shot.runs === 6 ? '#fde047' : '#38bdf8', life: 0.25, t: 0, g: 0 });
+      let hOff = 0;
+      let br = 5.8;
+
+      if (shot.grounded) {
+        // Authentic grounded carpet shot: 2 low skimming turf bounces -> fast grass roll past the boundary!
+        if (k < 0.24) {
+          hOff = Math.sin((k / 0.24) * Math.PI) * 13;
+        } else if (k < 0.46) {
+          if (!shot.bounced1) { shot.bounced1 = true; sfx.bounce(); spawnDust(sx, sy); }
+          hOff = Math.sin(((k - 0.24) / 0.22) * Math.PI) * 7.5;
+        } else if (k < 0.62) {
+          if (!shot.bounced2) { shot.bounced2 = true; spawnDust(sx, sy); }
+          hOff = Math.sin(((k - 0.46) / 0.16) * Math.PI) * 3.0;
+        } else {
+          hOff = 0;
+        }
+        br = 5.8 + (hOff > 0 ? hOff * 0.06 : 0);
+        // Broadcast-style crisp ground streak trailing along the grass!
+        const k0 = Math.max(0, k - 0.20);
+        const e0 = 1 - Math.pow(1 - k0, 1.28);
+        const tx0 = m + (shot.to[0] * W - m) * e0;
+        const ty0 = hitY + (shot.to[1] * H - hitY) * e0;
+        g.strokeStyle = 'rgba(125,211,252,0.52)';
+        g.lineWidth = 3.2;
+        g.lineCap = 'round';
+        g.beginPath(); g.moveTo(tx0, ty0 + 1); g.lineTo(sx, sy + 1); g.stroke();
+        if (k < 0.96 && hOff < 1.5 && Math.random() < 0.42) {
+          particles.push({ x: sx, y: sy + 2, vx: (Math.random() - 0.5) * 16, vy: -8 - Math.random() * 12, r: 2.0, color: '#bbf7d0', life: 0.24, t: 0, g: 28 });
+        }
+      } else if (shot.oneBounce) {
+        // Classic lofted one-bounce FOUR!
+        if (k < 0.64) {
+          hOff = Math.sin((k / 0.64) * Math.PI) * 58 * shot.peak;
+        } else {
+          if (!shot.bounced1) { shot.bounced1 = true; sfx.bounce(); spawnDust(sx, sy); }
+          hOff = Math.sin(((k - 0.64) / 0.36) * Math.PI) * 18;
+        }
+        br = 5.9 + hOff * 0.06;
+        if (shot.runs >= 4 && k < 0.95) {
+          particles.push({ x: sx, y: sy - hOff, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18, r: 2.6, color: '#38bdf8', life: 0.25, t: 0, g: 0 });
+        }
+      } else {
+        hOff = Math.sin(k * Math.PI) * 58 * shot.peak;
+        br = 6 + Math.sin(k * Math.PI) * 4.5 * shot.peak;
+        if (shot.runs >= 4 && k < 0.95) {
+          particles.push({ x: sx, y: sy - hOff, vx: (Math.random() - 0.5) * 18, vy: (Math.random() - 0.5) * 18, r: 2.8, color: shot.runs === 6 ? '#fde047' : '#38bdf8', life: 0.25, t: 0, g: 0 });
+        }
       }
-      g.fillStyle = 'rgba(0,0,0,0.3)';
-      g.beginPath(); g.ellipse(sx, sy + 2, 7, 3.2, 0, 0, Math.PI * 2); g.fill();
-      drawBall(sx, sy - hOff, br, now * 0.03);
+
+      const shScale = Math.max(0.55, 1 - hOff / 140);
+      g.fillStyle = 'rgba(0,0,0,0.32)';
+      g.beginPath(); g.ellipse(sx, sy + 2, 6.8 * shScale, 3.0 * shScale, 0, 0, Math.PI * 2); g.fill();
+      drawBall(sx, sy - hOff, br, now * (shot.grounded ? 0.048 : 0.03));
     }
 
     // 9. Impact ring flash
@@ -3362,6 +3536,25 @@
   // Initial boot
   rollRandomChallenge();
   resetMatchVars();
+  document.querySelectorAll('.sdir').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ensureAudio();
+      sfx.click();
+      shotDir = btn.dataset.dir || 'str';
+      document.querySelectorAll('.sdir').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+  $('loft-toggle').addEventListener('click', () => {
+    ensureAudio();
+    sfx.click();
+    shotLoft = !shotLoft;
+    const btn = $('loft-toggle');
+    btn.textContent = shotLoft ? 'LOFT' : 'GROUND';
+    btn.dataset.loft = shotLoft ? 'loft' : 'ground';
+    btn.setAttribute('aria-pressed', shotLoft ? 'true' : 'false');
+    btn.classList.toggle('loft-on', shotLoft);
+  });
+
   updateControlsVisibility();
   updateActionBtn();
   hud();
