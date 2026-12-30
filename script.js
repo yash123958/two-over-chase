@@ -8,11 +8,118 @@
   // ---------- CONSTANTS ----------
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const PEER_PREFIX = 'toc-cricket-v2-';
+  // 9 outfielders + 1 bowler + 1 wicketkeeper = FULL 11 PLAYERS on the field!
   const FIELDERS = [
-    [0.14, 0.30], [0.86, 0.30],
-    [0.10, 0.49], [0.90, 0.49],
-    [0.18, 0.64], [0.82, 0.64]
+    [0.32, 0.70], // Slip / Short 3rd
+    [0.12, 0.56], // Point
+    [0.24, 0.44], // Cover
+    [0.35, 0.34], // Mid-Off
+    [0.65, 0.34], // Mid-On
+    [0.76, 0.44], // Mid-Wicket
+    [0.88, 0.56], // Square Leg
+    [0.14, 0.25], // Long Off
+    [0.86, 0.25]  // Long Leg
   ];
+  const FIELD_POS = ['Short Third', 'Point', 'Cover', 'Mid-Off', 'Mid-On', 'Mid-Wicket', 'Square Leg', 'Long Off', 'Long Leg'];
+  const ROLES = ['BAT', 'WK', 'AR', 'BOWL'];
+  const NAME_POOL = [
+    'Arjun', 'Rohan', 'Kabir', 'Vikram', 'Aarav', 'Siddharth', 'Ishaan', 'Dev',
+    'Karan', 'Nikhil', 'Rahul', 'Aditya', 'Yash', 'Varun', 'Shubham', 'Manish',
+    'Harsh', 'Kunal', 'Mayank', 'Pranav', 'Rishabh', 'Tanmay', 'Akash', 'Deepak',
+    'Gaurav', 'Samar', 'Vivek', 'Aniket', 'Mohit', 'Nitin', 'Pankaj', 'Sagar'
+  ];
+  const OPP_PRESETS = [
+    { name: 'Royal Challengers', code: 'RCB', color: '#dc2626' },
+    { name: 'Mumbai Strikers',   code: 'MUM', color: '#2563eb' },
+    { name: 'Chennai Kings',     code: 'CSK', color: '#eab308' },
+    { name: 'Kolkata Knights',   code: 'KKR', color: '#7c3aed' },
+    { name: 'Gujarat Titans',    code: 'GT',  color: '#059669' },
+    { name: 'Sunrisers XI',      code: 'SRH', color: '#ea580c' }
+  ];
+
+  function defaultTeam() {
+    return {
+      name: 'Thunder XI',
+      code: 'THU',
+      color: '#ea580c',
+      captain: 0,
+      players: [
+        { name: 'Aarav',    role: 'BAT' },
+        { name: 'Rohan',    role: 'BAT' },
+        { name: 'Yash',     role: 'BAT' },
+        { name: 'Kabir',    role: 'BAT' },
+        { name: 'Ishaan',   role: 'WK'  },
+        { name: 'Dev',      role: 'AR'  },
+        { name: 'Karan',    role: 'AR'  },
+        { name: 'Vikram',   role: 'BOWL'},
+        { name: 'Nikhil',   role: 'BOWL'},
+        { name: 'Arjun',    role: 'BOWL'},
+        { name: 'Siddharth',role: 'BOWL'}
+      ]
+    };
+  }
+
+  function makeRandomTeam(preset) {
+    const pool = NAME_POOL.slice().sort(() => Math.random() - 0.5);
+    const roles = ['BAT','BAT','BAT','BAT','WK','AR','AR','BOWL','BOWL','BOWL','BOWL'];
+    const p = preset || OPP_PRESETS[Math.floor(Math.random() * OPP_PRESETS.length)];
+    return {
+      name: p.name,
+      code: p.code,
+      color: p.color,
+      captain: Math.floor(Math.random() * 4),
+      players: roles.map((role, i) => ({ name: pool[i % pool.length], role }))
+    };
+  }
+
+  function sanitizeTeam(t) {
+    const d = defaultTeam();
+    if (!t || !Array.isArray(t.players) || t.players.length !== 11) return d;
+    return {
+      name: String(t.name || d.name).trim().slice(0, 18) || d.name,
+      code: String(t.code || d.code).trim().toUpperCase().slice(0, 3) || d.code,
+      color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : d.color,
+      captain: Math.max(0, Math.min(10, Number(t.captain) || 0)),
+      players: t.players.map((pl, i) => ({
+        name: String((pl && pl.name) || d.players[i].name).trim().slice(0, 14) || d.players[i].name,
+        role: ROLES.includes(pl && pl.role) ? pl.role : d.players[i].role
+      }))
+    };
+  }
+
+  let myTeam = defaultTeam();
+  try {
+    const saved = localStorage.getItem('toc-team-v1');
+    if (saved) myTeam = sanitizeTeam(JSON.parse(saved));
+  } catch (e) {}
+  let oppTeam = makeRandomTeam(OPP_PRESETS.find(p => p.color !== myTeam.color) || OPP_PRESETS[1]);
+
+  function saveMyTeam(t) {
+    myTeam = sanitizeTeam(t);
+    try { localStorage.setItem('toc-team-v1', JSON.stringify(myTeam)); } catch (e) {}
+  }
+
+  function battingTeam() {
+    if (mode === 'solo') return myTeam;
+    const batRole = inn === 1 ? room.firstBatterRole : (room.firstBatterRole === 'host' ? 'guest' : 'host');
+    const me = room.isHost ? 'host' : 'guest';
+    return batRole === me ? myTeam : oppTeam;
+  }
+  function bowlingTeam() {
+    if (mode === 'solo') return oppTeam;
+    return battingTeam() === myTeam ? oppTeam : myTeam;
+  }
+  function currentBowlerIdx(team) {
+    const bowlerIds = team.players
+      .map((pl, idx) => (pl.role === 'BOWL' || pl.role === 'AR') ? idx : -1)
+      .filter(i => i >= 0);
+    const list = bowlerIds.length ? bowlerIds : [10, 9, 8, 7];
+    const overNum = Math.floor(balls / 6);
+    return list[overNum % list.length];
+  }
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+  }
   const DELIVERY_SPECS = {
     fast:   { label: 'Fast',   baseDur: 670, swing: 0.12, bounce: 0.57 },
     swing:  { label: 'Swing',  baseDur: 780, swing: 0.85, bounce: 0.50 },
@@ -163,13 +270,13 @@
   // ---------- GAME STATE ----------
   let targetRuns = 24;
   function rollRandomChallenge() {
-    maxW = Math.floor(Math.random() * 6) + 1; // 1 to 6 wickets
-    if (maxW <= 2) {
-      targetRuns = Math.floor(Math.random() * 13) + 18; // 18 to 30 runs
-    } else if (maxW <= 4) {
+    maxW = Math.floor(Math.random() * 9) + 2; // 2 to 10 wickets (real XI)
+    if (maxW <= 4) {
+      targetRuns = Math.floor(Math.random() * 15) + 18; // 18 to 32 runs
+    } else if (maxW <= 7) {
       targetRuns = Math.floor(Math.random() * 17) + 26; // 26 to 42 runs
     } else {
-      targetRuns = Math.floor(Math.random() * 17) + 34; // 34 to 50 runs
+      targetRuns = Math.floor(Math.random() * 19) + 34; // 34 to 52 runs
     }
   }
 
@@ -186,6 +293,8 @@
   let boundaries = { f: 0, s: 0 };
   let history = []; // per ball pills
   let p1Stats = null, p2Stats = null;
+  let batCard = []; // 11-player live batting scorecard
+  let strikerIdx = 0, nonStrikerIdx = 1, nextBatIdx = 2;
 
   // Game phase: 'idle' | 'ready' | 'choosing' (bowler picking) | 'ball' | 'wait' | 'innings' | 'gameover'
   let state = 'idle';
@@ -361,7 +470,7 @@
       if (m.type === 'HELLO' && !room.connected) {
         room.connected = true;
         room.oppName = sanitizeName(m.name);
-        netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg });
+        netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
         onOpponentJoined();
       } else if (m.type === 'HELLO' && room.connected) {
         // reject second joiner
@@ -412,7 +521,7 @@
         handleNetMsg(m);
       }
     };
-    room.bc.postMessage({ _from: 'guest', type: 'HELLO', name: room.myName });
+    room.bc.postMessage({ _from: 'guest', type: 'HELLO', name: room.myName, team: myTeam });
   }
 
   function sanitizeName(n) {
@@ -508,7 +617,7 @@
         }
         room.conn = conn;
         conn.on('open', () => {
-          conn.send({ type: 'WELCOME', name: room.myName, cfg: room.cfg });
+          conn.send({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
         });
         conn.on('data', data => handleNetMsg(data));
         conn.on('close', () => handleOpponentLeft());
@@ -619,7 +728,7 @@
         const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
         room.conn = conn;
         conn.on('open', () => {
-          conn.send({ type: 'HELLO', name: room.myName });
+          conn.send({ type: 'HELLO', name: room.myName, team: myTeam });
         });
         conn.on('data', data => {
           if (data && data.type === 'WELCOME') {
@@ -628,6 +737,7 @@
             room.connected = true;
             room.oppName = sanitizeName(data.name);
             room.cfg = data.cfg || room.cfg;
+            if (data.team) oppTeam = sanitizeTeam(data.team);
             $('btn-join-room').disabled = false;
             $('btn-join-room').textContent = '🚀 Join Room';
             onJoinedLobby();
@@ -681,9 +791,13 @@
         if (room.isHost && !room.connected) {
           room.connected = true;
           room.oppName = sanitizeName(m.name);
-          netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg });
+          if (m.team) oppTeam = sanitizeTeam(m.team);
+          netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
           onOpponentJoined();
         }
+        break;
+      case 'WELCOME':
+        if (m.team) oppTeam = sanitizeTeam(m.team);
         break;
       case 'CFG':
         room.cfg = m.cfg;
@@ -692,6 +806,8 @@
       case 'START_MATCH':
         room.cfg = m.cfg;
         room.firstBatterRole = m.firstBatterRole;
+        if (m.hostTeam && !room.isHost) oppTeam = sanitizeTeam(m.hostTeam);
+        if (m.guestTeam && room.isHost) oppTeam = sanitizeTeam(m.guestTeam);
         startRoomMatch();
         break;
       case 'BOWL':
@@ -871,10 +987,11 @@
   function hud() {
     const mb = maxBalls(), mw = maxWkts();
     const gVal = goal();
+    const bTeam = battingTeam(), blTeam = bowlingTeam();
     if (mode === 'solo') {
-      $('sb-title').textContent = 'Random Chase';
+      $('sb-title').textContent = `${bTeam.code} vs ${blTeam.code}`;
     } else {
-      $('sb-title').textContent = `${batterName()} Bat`;
+      $('sb-title').textContent = `${bTeam.code} (${batterName()})`;
     }
     $('sb-score').textContent = `${runs}/${wk}`;
     $('sb-overs').textContent = `${Math.floor(balls / 6)}.${balls % 6} / ${Math.floor(mb / 6)} ov`;
@@ -892,6 +1009,17 @@
     }
     $('sb-balls').textContent = Math.max(0, mb - balls);
     $('sb-wkts').textContent = `${Math.max(0, mw - wk)} wkts left`;
+
+    // Live batters & bowler strip
+    const sCard = batCard[strikerIdx];
+    const nsCard = batCard[nonStrikerIdx];
+    const bIdx = currentBowlerIdx(blTeam);
+    const bowlP = blTeam.players[bIdx] || { name: 'Bowler' };
+    if (sCard && nsCard) {
+      $('ps-bat1').innerHTML = `<b>${escHtml(sCard.name)}*</b> ${sCard.runs}(${sCard.balls})`;
+      $('ps-bat2').textContent = `${nsCard.name} ${nsCard.runs}(${nsCard.balls})`;
+      $('ps-bowl').textContent = `🎯 ${bowlP.name}`;
+    }
     updatePill();
   }
 
@@ -925,6 +1053,20 @@
     runPlay = null;
     waitingResult = false;
     lastMissedSeq = -1;
+    const bt = battingTeam();
+    batCard = bt.players.map((pl, idx) => ({
+      name: pl.name + (idx === bt.captain ? ' (C)' : ''),
+      role: pl.role,
+      runs: 0,
+      balls: 0,
+      fours: 0,
+      sixes: 0,
+      outText: idx < 2 ? 'not out' : '',
+      batted: idx < 2
+    }));
+    strikerIdx = 0;
+    nonStrikerIdx = 1;
+    nextBatIdx = 2;
     renderBallPills();
     hud();
   }
@@ -1012,13 +1154,110 @@
   $('pick-solo').addEventListener('click', () => {
     sfx.click();
     mode = 'solo';
+    oppTeam = makeRandomTeam(OPP_PRESETS.filter(p => p.color !== myTeam.color)[Math.floor(Math.random() * (OPP_PRESETS.length - 1))] || OPP_PRESETS[1]);
     rollRandomChallenge();
     resetMatchVars();
     state = 'idle';
     $('home-overlay').hidden = true;
-    setStatus(`Random match: chase ${targetRuns} runs with ${maxW} wicket${maxW === 1 ? '' : 's'}!`, 'gold');
+    setStatus(`${myTeam.code} vs ${oppTeam.code}: chase ${targetRuns} with ${maxW} wkt${maxW === 1 ? '' : 's'}!`, 'gold');
     updateControlsVisibility();
     updateActionBtn();
+    hud();
+  });
+
+  // ---------- 11-PLAYER TEAM BUILDER ----------
+  let draftTeam = null;
+
+  function renderTeamEditor() {
+    $('team-name-in').value = draftTeam.name;
+    $('team-code-in').value = draftTeam.code;
+    document.querySelectorAll('#kit-colors .kit-swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.col.toLowerCase() === draftTeam.color.toLowerCase());
+    });
+    const list = $('squad-list');
+    list.innerHTML = '';
+    draftTeam.players.forEach((pl, i) => {
+      const row = document.createElement('div');
+      row.className = 'squad-row';
+      row.innerHTML = `
+        <span class="sq-num">${i + 1}</span>
+        <input class="sq-name" maxlength="14" value="${escHtml(pl.name)}" data-i="${i}" aria-label="Player ${i + 1} name">
+        <button class="role-chip ${pl.role}" data-i="${i}" title="Tap to change role">${pl.role}</button>
+        <button class="cap-btn ${draftTeam.captain === i ? 'active' : ''}" data-i="${i}" title="Set Captain">★</button>
+      `;
+      list.appendChild(row);
+    });
+    list.querySelectorAll('.sq-name').forEach(inp => {
+      inp.addEventListener('input', e => {
+        draftTeam.players[+e.target.dataset.i].name = e.target.value;
+      });
+    });
+    list.querySelectorAll('.role-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        const i = +btn.dataset.i;
+        const next = ROLES[(ROLES.indexOf(draftTeam.players[i].role) + 1) % ROLES.length];
+        draftTeam.players[i].role = next;
+        btn.textContent = next;
+        btn.className = `role-chip ${next}`;
+      });
+    });
+    list.querySelectorAll('.cap-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        draftTeam.captain = +btn.dataset.i;
+        list.querySelectorAll('.cap-btn').forEach((b, j) => b.classList.toggle('active', j === draftTeam.captain));
+      });
+    });
+    $('squad-count').textContent = `${draftTeam.players.length}/11`;
+  }
+
+  $('pick-team').addEventListener('click', () => {
+    sfx.click();
+    draftTeam = sanitizeTeam(JSON.parse(JSON.stringify(myTeam)));
+    renderTeamEditor();
+    $('team-overlay').hidden = false;
+  });
+  $('team-close').addEventListener('click', () => { sfx.click(); $('team-overlay').hidden = true; });
+  $('team-name-in').addEventListener('input', e => {
+    draftTeam.name = e.target.value;
+    const auto = e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase();
+    if (auto.length === 3 && !$('team-code-in').dataset.edited) {
+      draftTeam.code = auto;
+      $('team-code-in').value = auto;
+    }
+  });
+  $('team-code-in').addEventListener('input', e => {
+    e.target.dataset.edited = '1';
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+    draftTeam.code = e.target.value;
+  });
+  document.querySelectorAll('#kit-colors .kit-swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      sfx.click();
+      draftTeam.color = sw.dataset.col;
+      document.querySelectorAll('#kit-colors .kit-swatch').forEach(b => b.classList.toggle('active', b === sw));
+    });
+  });
+  $('btn-rand-team').addEventListener('click', () => {
+    sfx.click();
+    const r = makeRandomTeam({ name: draftTeam.name || 'Thunder XI', code: draftTeam.code || 'THU', color: draftTeam.color });
+    draftTeam.players = r.players;
+    draftTeam.captain = r.captain;
+    renderTeamEditor();
+    toast('🎲 Randomized Playing XI!');
+  });
+  $('btn-reset-team').addEventListener('click', () => {
+    sfx.click();
+    draftTeam = defaultTeam();
+    delete $('team-code-in').dataset.edited;
+    renderTeamEditor();
+  });
+  $('btn-save-team').addEventListener('click', () => {
+    sfx.click();
+    saveMyTeam(draftTeam);
+    $('team-overlay').hidden = true;
+    toast(`Saved ${myTeam.name} (${myTeam.code})!`);
     hud();
   });
 
@@ -1104,7 +1343,7 @@
     let fb = room.cfg.first;
     if (fb === 'toss') fb = Math.random() < 0.5 ? 'host' : 'guest';
     room.firstBatterRole = fb;
-    netSend({ type: 'START_MATCH', cfg: room.cfg, firstBatterRole: fb });
+    netSend({ type: 'START_MATCH', cfg: room.cfg, firstBatterRole: fb, hostTeam: myTeam });
     startRoomMatch();
   });
 
@@ -1152,7 +1391,7 @@
     const prevFirst = room.firstBatterRole;
     const nextFirst = prevFirst === 'host' ? 'guest' : 'host';
     room.firstBatterRole = nextFirst;
-    netSend({ type: 'START_MATCH', cfg: room.cfg, firstBatterRole: nextFirst });
+    netSend({ type: 'START_MATCH', cfg: room.cfg, firstBatterRole: nextFirst, hostTeam: myTeam });
     startRoomMatch();
   }
 
@@ -1505,13 +1744,47 @@
 
     lastPopups.push({ text: res.label || '', x: 0.5, y: 0.69, t: now, color: res.out ? '#fca5a5' : res.runs === 6 ? '#fde047' : res.runs === 4 ? '#7dd3fc' : '#ffffff' });
 
+    // Update real 11-player batting scorecard, strike rotation & wickets!
+    const blTeam = bowlingTeam();
+    const bowlName = (blTeam.players[currentBowlerIdx(blTeam)] || {}).name || 'Bowler';
+    const curBat = batCard[strikerIdx];
+    let nextInMsg = '';
+    if (curBat) {
+      curBat.balls++;
+      curBat.runs += res.runs;
+      if (res.runs === 4) curBat.fours++;
+      if (res.runs === 6) curBat.sixes++;
+      if (res.out) {
+        if (res.out === 'bowled') curBat.outText = `b ${bowlName}`;
+        else if (res.out === 'catch') curBat.outText = `c ${FIELD_POS[res.fieldIdx % FIELD_POS.length]} b ${bowlName}`;
+        else curBat.outText = 'run out';
+      }
+    }
+
     balls++;
     runs += res.runs;
-    if (res.out) wk++;
+    if (res.out) {
+      wk++;
+      if (nextBatIdx < batCard.length && wk < maxWkts()) {
+        strikerIdx = nextBatIdx++;
+        batCard[strikerIdx].batted = true;
+        batCard[strikerIdx].outText = 'not out';
+        nextInMsg = ` · Next in: #${strikerIdx + 1} ${batCard[strikerIdx].name}`;
+      }
+    } else if (res.runs % 2 === 1) {
+      // Odd runs rotate strike!
+      const tmp = strikerIdx; strikerIdx = nonStrikerIdx; nonStrikerIdx = tmp;
+    }
+
+    // End of over rotates strike & switches bowler
+    if (balls % 6 === 0 && balls < maxBalls() && wk < maxWkts()) {
+      const tmp = strikerIdx; strikerIdx = nonStrikerIdx; nonStrikerIdx = tmp;
+    }
+
     history.push({ runs: res.runs, out: !!res.out });
     renderBallPills();
     hud();
-    setStatus(res.msg, res.cls || '');
+    setStatus(res.msg + nextInMsg, res.cls || '');
 
     if (res.out && navigator.vibrate) { try { navigator.vibrate([80, 40, 120]); } catch (e) {} }
 
@@ -1532,32 +1805,48 @@
     }, skipReplay ? 850 : 1350);
   }
 
+  function renderScorecardHtml(card, title) {
+    const rows = card.filter(p => p.batted).map(p => `
+      <tr>
+        <td><b>${escHtml(p.name)}</b><small>${escHtml(p.outText || 'not out')}</small></td>
+        <td class="num"><b>${p.runs}</b></td>
+        <td class="num">${p.balls}</td>
+        <td class="num">${p.fours}</td>
+        <td class="num">${p.sixes}</td>
+      </tr>
+    `).join('');
+    return `<table class="scorecard-tbl"><thead><tr><th>${escHtml(title)}</th><th class="num">R</th><th class="num">B</th><th class="num">4s</th><th class="num">6s</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
   function finishInnings(won) {
     stopBowlerTimer();
-    const snap = { name: batterName(), runs, wk, balls, fours: boundaries.f, sixes: boundaries.s };
+    const snap = { name: battingTeam().code, runs, wk, balls, fours: boundaries.f, sixes: boundaries.s };
 
     if (mode === 'solo') {
       state = 'gameover';
       if (won) {
         sfx.win();
         $('sum-icon').textContent = '🏆';
-        $('sum-title').textContent = 'Target Chased!';
-        $('sum-sub').textContent = `Scored ${runs}/${wk} in ${balls} balls (${boundaries.f}×4, ${boundaries.s}×6) to beat ${targetRuns}!`;
+        $('sum-title').textContent = `${myTeam.name} Won!`;
+        $('sum-sub').textContent = `Scored ${runs}/${wk} in ${balls} balls (${boundaries.f}×4, ${boundaries.s}×6) vs ${oppTeam.name}!`;
         $('sum-compare').style.display = 'none';
       } else {
         $('sum-icon').textContent = '😔';
-        $('sum-title').textContent = 'Match Over';
+        $('sum-title').textContent = `${oppTeam.name} Won`;
         $('sum-sub').textContent = `Short by ${Math.max(0, targetRuns - runs)} runs (${runs}/${wk} vs ${targetRuns} target).`;
         $('sum-compare').style.display = 'none';
       }
+      $('sum-scorecard').innerHTML = renderScorecardHtml(batCard, `${myTeam.name} Batting`);
+      $('sum-scorecard').style.display = 'block';
       $('sum-primary').textContent = 'New Random Match 🎲';
       $('sum-primary').onclick = () => {
         sfx.click();
         $('summary-overlay').hidden = true;
+        oppTeam = makeRandomTeam(OPP_PRESETS.filter(p => p.color !== myTeam.color)[Math.floor(Math.random() * (OPP_PRESETS.length - 1))] || OPP_PRESETS[1]);
         rollRandomChallenge();
         resetInningsVars();
         state = 'idle';
-        setStatus(`New random target: ${targetRuns} runs with ${maxW} wicket${maxW === 1 ? '' : 's'}!`, 'gold');
+        setStatus(`${myTeam.code} vs ${oppTeam.code}: chase ${targetRuns} with ${maxW} wkt${maxW === 1 ? '' : 's'}!`, 'gold');
         updateControlsVisibility();
         updateActionBtn();
         hud();
@@ -1583,6 +1872,8 @@
       $('sum-title').textContent = 'Innings Break';
       $('sum-sub').textContent = `${snap.name} scored ${snap.runs}/${snap.wk}. Target: ${firstInningsScore + 1} in ${maxBalls()} balls!`;
       $('sum-compare').style.display = 'none';
+      $('sum-scorecard').innerHTML = renderScorecardHtml(batCard, `${battingTeam().name} Batting`);
+      $('sum-scorecard').style.display = 'block';
       $('sum-secondary').style.display = 'none';
       $('sum-primary').textContent = 'Start 2nd Innings';
       $('sum-primary').onclick = () => {
@@ -1615,6 +1906,8 @@
         : `Defended by ${margin} run${margin === 1 ? '' : 's'}!`;
 
     $('sum-compare').style.display = 'grid';
+    $('sum-scorecard').innerHTML = renderScorecardHtml(batCard, `${battingTeam().name} Batting`);
+    $('sum-scorecard').style.display = 'block';
     $('cmp-p1-name').textContent = p1Stats.name;
     $('cmp-p1-score').textContent = `${p1Stats.runs}/${p1Stats.wk}`;
     $('cmp-p1-extra').textContent = `${p1Stats.balls}b · ${p1Stats.fours}×4 ${p1Stats.sixes}×6`;
@@ -2041,19 +2334,22 @@
           runAnim = now * 0.026;
         }
       }
+      const fColor = bowlingTeam().color || '#1d4ed8';
       drawPerson(fx, fy + 16, {
-        shirt: '#1d4ed8', scale: 0.92,
+        shirt: fColor, scale: 0.88,
         bob: runAnim ? Math.abs(Math.sin(runAnim)) * -2 : Math.sin(now * 0.004 + i) * 1.1,
         run: runAnim,
         armAngle: runPlay && i === runPlay.fieldIdx && runPlay.phase === 'throw' ? -1.4 : (runAnim ? Math.sin(runAnim) * 0.8 : 0)
       });
     });
 
-    // 6. Bowler (run-up + bowling arm wind-up)
+    // 6. Bowler (run-up + bowling arm wind-up) — bowling team kit color
+    const fKitColor = bowlingTeam().color || '#1d4ed8';
+    const bKitColor = battingTeam().color || '#ea580c';
     const bowlRun = state === 'ball' && deliv ? Math.min(1, (now - deliv.t0) / 260) : 0;
     const armSpin = state === 'ball' && deliv ? Math.min(Math.PI * 2, ((now - deliv.t0) / 260) * Math.PI * 2) : -0.3;
     drawPerson(m - 22, H * 0.25 + H * 0.04 * bowlRun, {
-      shirt: '#1d4ed8', scale: 0.95,
+      shirt: fKitColor, scale: 0.94,
       run: bowlRun > 0 && bowlRun < 1 ? now * 0.03 : 0,
       armAngle: -armSpin
     });
@@ -2067,7 +2363,7 @@
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(m - 30, H * 0.815, { shirt: '#7e22ce', pads: true, helmet: false, scale: 0.96, crouch: !wkCatching });
+    drawPerson(m - 30, H * 0.815, { shirt: fKitColor, pads: true, helmet: false, scale: 0.95, crouch: !wkCatching });
 
     // Compute live Striker & Runner (Non-Striker) positions between the two creases!
     const topCreaseY = H * 0.29 + 4;
@@ -2167,7 +2463,7 @@
 
     // Non-striker (Runner) at far crease
     drawPerson(runX, runY, {
-      shirt: '#ea580c', pads: true, helmet: true, scale: runScale,
+      shirt: bKitColor, pads: true, helmet: true, scale: runScale,
       bob: runRun ? Math.abs(Math.sin(runRun)) * -2 : Math.sin(now * 0.004 + 1) * 0.8,
       run: runRun,
       armAngle: runRun ? Math.sin(runRun) * 0.7 : -0.15
@@ -2182,7 +2478,7 @@
       : -0.42 + Math.sin(now * 0.004) * 0.04;
 
     drawPerson(batX, batY + (batIsRunning ? 0 : 4), {
-      shirt: '#ea580c', pads: true, helmet: true, scale: batScale,
+      shirt: bKitColor, pads: true, helmet: true, scale: batScale,
       bob: batRun ? Math.abs(Math.sin(batRun)) * -2 : Math.sin(now * 0.005) * 0.8,
       run: batRun,
       armAngle: isSwinging ? -0.9 : (batRun ? Math.sin(batRun) * 0.7 : 0.2)
