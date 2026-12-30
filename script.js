@@ -1022,10 +1022,12 @@
     const nsCard = batCard[nonStrikerIdx];
     const bIdx = currentBowlerIdx(blTeam);
     const bowlP = blTeam.players[bIdx] || { name: 'Bowler' };
+    // Use crisp compact surname for players strip on narrow mobile screens
+    const shortBat = n => n.replace(/\s*\(C\)$/, '').split(' ').slice(-1)[0];
     if (sCard && nsCard) {
-      $('ps-bat1').innerHTML = `<b>${escHtml(sCard.name)}*</b> ${sCard.runs}(${sCard.balls})`;
-      $('ps-bat2').textContent = `${nsCard.name} ${nsCard.runs}(${nsCard.balls})`;
-      $('ps-bowl').textContent = `🎯 ${bowlP.name}`;
+      $('ps-bat1').innerHTML = `<b>${escHtml(shortBat(sCard.name))}*</b> ${sCard.runs}(${sCard.balls})`;
+      $('ps-bat2').textContent = `${shortBat(nsCard.name)} ${nsCard.runs}(${nsCard.balls})`;
+      $('ps-bowl').textContent = `🎯 ${shortBat(bowlP.name)}`;
     }
     updatePill();
   }
@@ -2428,23 +2430,29 @@
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
     const m = W / 2;
-    const hitY = H * 0.66;
-    const bowlerRelY = H * 0.28;
-    const pitchW = Math.min(118, W * 0.28);
+    const ms = Math.min(1, Math.max(0.68, W / 420)); // responsive mobile scale!
+    const standH = H * 0.06;
+
+    // Fit entire circular stadium cleanly BETWEEN floating top & bottom HUDs on every phone!
+    const playTop = Math.max(standH + 16, H * (W < 520 ? 0.195 : 0.175));
+    const playBot = H * (W < 520 ? 0.855 : 0.865);
+    const bCenterY = (playTop + playBot) / 2;
+    const bRx = W * 0.455;
+    const bRy = Math.min((playBot - playTop) * 0.485, W * 0.66);
+
+    const hitY = bCenterY + bRy * 0.56;
+    const bowlerRelY = bCenterY - bRy * 0.56;
+    const topCreaseY = bowlerRelY + 6;
+    const pitchW = Math.min(108, bRx * 0.44);
 
     // 1. Dark stadium surround bowl + lush circular mowed turf
-    g.fillStyle = '#071b10';
+    g.fillStyle = '#06150c';
     g.fillRect(0, 0, W, H);
-
-    const standH = H * 0.085;
-    const bCenterY = standH + (H - standH) * 0.49;
-    const bRx = W * 0.465;
-    const bRy = Math.min((H - standH) * 0.465, W * 0.78);
 
     // Outer stadium concrete apron & subtle turf glow
     const apronGrd = g.createRadialGradient(m, bCenterY, bRx * 0.85, m, bCenterY, Math.max(W, H) * 0.68);
-    apronGrd.addColorStop(0, '#104422');
-    apronGrd.addColorStop(0.7, '#091f13');
+    apronGrd.addColorStop(0, '#0f3d20');
+    apronGrd.addColorStop(0.7, '#081b11');
     apronGrd.addColorStop(1, '#040a14');
     g.fillStyle = apronGrd;
     g.fillRect(0, 0, W, H);
@@ -2550,10 +2558,10 @@
     g.stroke();
     g.restore();
 
-    // 4. Clay cricket pitch with subtle taper perspective
+    // 4. Clay cricket pitch fitted proportionally inside the circular stadium
     const topPW = pitchW * 0.72;
     const botPW = pitchW;
-    const pTop = H * 0.22, pBot = H * 0.78;
+    const pTop = bowlerRelY - bRy * 0.14, pBot = hitY + bRy * 0.24;
     const pGrd = g.createLinearGradient(m, pTop, m, pBot);
     pGrd.addColorStop(0, '#c9ab78');
     pGrd.addColorStop(0.5, '#e3c794');
@@ -2572,16 +2580,16 @@
 
     // Pitch scuff marks
     g.fillStyle = 'rgba(120,86,42,0.14)';
-    g.beginPath(); g.ellipse(m, H * 0.34, 16, 6, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(m, H * 0.62, 22, 8, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.18, 14 * ms, 5 * ms, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(m, bowlerRelY + (hitY - bowlerRelY) * 0.84, 18 * ms, 6.5 * ms, 0, 0, Math.PI * 2); g.fill();
 
     // Crease lines
     g.fillStyle = 'rgba(255,255,255,0.92)';
-    g.fillRect(m - topPW / 2 - 4, H * 0.29, topPW + 8, 2.5);
-    g.fillRect(m - botPW / 2 - 12, hitY, botPW + 24, 4.5);
+    g.fillRect(m - topPW / 2 - 4, topCreaseY - 4, topPW + 8, 2.5);
+    g.fillRect(m - botPW / 2 - 10, hitY, botPW + 20, 4);
     // Return creases
-    g.fillRect(m - botPW / 2 - 2, hitY - 12, 2.5, 44);
-    g.fillRect(m + botPW / 2 - 0.5, hitY - 12, 2.5, 44);
+    g.fillRect(m - botPW / 2 - 2, hitY - 10, 2.5, 36 * ms);
+    g.fillRect(m + botPW / 2 - 0.5, hitY - 10, 2.5, 36 * ms);
 
     // Subtle aiming marker while bowler chooses line (room mode)
     if (mode === 'room' && myRole() === 'bowl' && state === 'choosing') {
@@ -2620,10 +2628,23 @@
       }
     }
 
-    // 5. Fielders (active running chase on BOTH hit shots and live running plays!)
+    // 5. All 9 fielders placed neatly INSIDE the circular boundary oval!
+    const F_ANGLES = [
+      [1.22, 0.58], // Short Third
+      [2.85, 0.72], // Point
+      [3.42, 0.64], // Cover
+      [3.92, 0.54], // Mid-Off
+      [5.50, 0.54], // Mid-On
+      [6.02, 0.64], // Mid-Wicket
+      [0.29, 0.72], // Square Leg
+      [4.12, 0.86], // Long Off (near circular rope)
+      [5.30, 0.86]  // Long Leg (near circular rope)
+    ];
     const shotK = shot ? Math.min(1, (now - shot.t) / shot.dur) : 0;
     FIELDERS.forEach((f, i) => {
-      let fx = f[0] * W, fy = f[1] * H;
+      const [ang, dist] = F_ANGLES[i] || [0, 0.6];
+      let fx = m + Math.cos(ang) * bRx * dist;
+      let fy = bCenterY + Math.sin(ang) * bRy * dist;
       let runAnim = 0;
       if (runPlay && i === runPlay.fieldIdx) {
         if (runPlay.phase === 'chase' || runPlay.phase === 'pickup') {
@@ -2634,7 +2655,7 @@
           if (ch < 0.98) {
             runAnim = now * 0.032;
             if (Math.random() < 0.22) {
-              particles.push({ x: fx, y: fy + 16, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 12, r: 2.2, color: 'rgba(200,230,190,0.65)', life: 0.28, t: 0, g: 25 });
+              particles.push({ x: fx, y: fy + 10 * ms, vx: (Math.random() - 0.5) * 18, vy: -8 - Math.random() * 12, r: 2.0, color: 'rgba(200,230,190,0.65)', life: 0.28, t: 0, g: 25 });
             }
           }
         } else {
@@ -2645,7 +2666,6 @@
           if (backP < 0.95) runAnim = now * 0.024;
         }
       } else if (shot) {
-        // Primary chaser sprints hard; nearest helper also chases on boundaries
         const isPrimary = i === shot.fieldIdx;
         const isHelper = shot.runs >= 4 && (i === (shot.fieldIdx + 2) % FIELDERS.length || i === (shot.fieldIdx + 4) % FIELDERS.length);
         if (isPrimary) {
@@ -2659,24 +2679,24 @@
         }
       }
       const fColor = bowlingTeam().color || '#1d4ed8';
-      drawPerson(fx, fy + 16, {
-        shirt: fColor, scale: 0.88,
-        bob: runAnim ? Math.abs(Math.sin(runAnim)) * -2 : Math.sin(now * 0.004 + i) * 1.1,
+      drawPerson(fx, fy + 10 * ms, {
+        shirt: fColor, scale: 0.66 * ms,
+        bob: runAnim ? Math.abs(Math.sin(runAnim)) * -2 : Math.sin(now * 0.004 + i) * 0.9,
         run: runAnim,
         armAngle: runPlay && i === runPlay.fieldIdx && runPlay.phase === 'throw' ? -1.4 : (runAnim ? Math.sin(runAnim) * 0.8 : 0),
         num: i + 2
       });
     });
 
-    // 6. Bowler (run-up + bowling arm wind-up) — bowling team kit color + real name tag
+    // 6. Bowler (run-up + bowling arm wind-up) — properly spaced on mobile
     const fKitColor = bowlingTeam().color || '#1d4ed8';
     const bKitColor = battingTeam().color || '#ea580c';
     const curBowlIdx = currentBowlerIdx(bowlingTeam());
     const curBowlName = (bowlingTeam().players[curBowlIdx] || {}).name || 'Bowler';
     const bowlRun = state === 'ball' && deliv ? Math.min(1, (now - deliv.t0) / 260) : 0;
     const armSpin = state === 'ball' && deliv ? Math.min(Math.PI * 2, ((now - deliv.t0) / 260) * Math.PI * 2) : -0.3;
-    drawPerson(m - 22, H * 0.25 + H * 0.04 * bowlRun, {
-      shirt: fKitColor, scale: 0.94,
+    drawPerson(m - 28 * ms, bowlerRelY - 12 * ms + 18 * ms * bowlRun, {
+      shirt: fKitColor, scale: 0.78 * ms,
       run: bowlRun > 0 && bowlRun < 1 ? now * 0.03 : 0,
       armAngle: -armSpin,
       num: curBowlIdx + 1,
@@ -2685,21 +2705,20 @@
     });
 
     // Far stumps
-    drawStumps(m, H * 0.23, 18, 9, 0);
+    drawStumps(m, bowlerRelY - 6 * ms, 16 * ms, 8 * ms, 0);
 
     // Near stumps (with cartwheel animation on bowled!)
     const fallP = bowledAnim ? Math.min(1, (now - bowledAnim.t) / 480) : 0;
-    drawStumps(m, H * 0.76, 28, 12, fallP);
+    drawStumps(m, hitY + bRy * 0.16, 25 * ms, 11 * ms, fallP);
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(m - 30, H * 0.815, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.95, crouch: !wkCatching, num: 'WK' });
+    drawPerson(m - 30 * ms, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
 
     // Compute live Striker & Runner (Non-Striker) positions between the two creases!
-    const topCreaseY = H * 0.29 + 4;
-    const botCreaseY = hitY + 14;
-    let batX = m + 42, batY = botCreaseY, batRun = 0, batScale = 1.16;
-    let runX = m + 26, runY = topCreaseY, runRun = 0, runScale = 0.94;
+    const botCreaseY = hitY + 12 * ms;
+    let batX = m + 38 * ms, batY = botCreaseY, batRun = 0, batScale = 0.98 * ms;
+    let runX = m + 28 * ms, runY = topCreaseY + 6 * ms, runRun = 0, runScale = 0.78 * ms;
     let batIsRunning = false;
 
     if (runPlay && state === 'running') {
@@ -2825,7 +2844,8 @@
     // Wooden cricket bat + swing arc blur (hidden while holding down in sprint pose)
     if (!batIsRunning) {
       g.save();
-      g.translate(m + 30, hitY - 8);
+      g.translate(m + 26 * ms, hitY - 6 * ms);
+      g.scale(0.88 * ms, 0.88 * ms);
       if (isSwinging && swingProg < 0.7) {
         g.save();
         g.strokeStyle = `rgba(255,255,255,${(1 - swingProg / 0.7) * 0.45})`;
@@ -3039,8 +3059,8 @@
 
     // 13. Subtle timing meter arc when ball approaching batter
     if (state === 'ball' && deliv && (mode !== 'room' || myRole() === 'bat')) {
-      const bw = Math.min(190, W * 0.50), bh = 9;
-      const bx = m - bw / 2, by = hitY + 34;
+      const bw = Math.min(176, W * 0.48), bh = 8;
+      const bx = m - bw / 2, by = hitY + 26 * ms;
       g.fillStyle = 'rgba(6,13,24,0.68)';
       g.beginPath(); g.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 8); g.fill();
       // Zones (tighter skill-based sweet spot)

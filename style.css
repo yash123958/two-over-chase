@@ -515,12 +515,12 @@ body{
   display:flex;
   align-items:center;
   justify-content:center;
-  gap:6px;
-  padding:3px 10px;
+  gap:5px;
+  padding:3px 9px;
   border-radius:99px;
-  background:rgba(6,13,24,.72);
-  border:1px solid rgba(255,255,255,.12);
-  font-size:11px;
+  background:rgba(6,13,24,.78);
+  border:1px solid rgba(255,255,255,.14);
+  font-size:10.5px;
   font-weight:700;
   color:#e2e8f0;
   white-space:nowrap;
@@ -906,3 +906,44 @@ body{
   transition:all .24s cubic-bezier(.22,1.2,.36,1);
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Mobile-specific compact broadcast HUD & comfortable touch layout */
+@media (max-width:520px){
+  #hud-top{gap:4px;padding:max(6px, env(safe-area-inset-top)) 7px 0}
+  #hud-bottom{gap:5px;padding:0 9px max(8px, env(safe-area-inset-bottom))}
+  #header{gap:5px}
+  .icon-btn{width:32px;height:32px;font-size:14px;border-radius:9px}
+  #room-pill{height:32px;font-size:11px;padding:0 9px;border-radius:9px}
+  #scoreboard{padding:4px 6px;border-radius:12px}
+  .sb-label{font-size:9px;letter-spacing:.06em}
+  .sb-val{font-size:17px}
+  .sb-sub{font-size:9px}
+  #players-strip{font-size:9.5px;padding:2px 8px;gap:4px}
+  #balls-row{gap:3px;min-height:20px}
+  .ball-pill{width:20px;height:20px;font-size:10px}
+  .over-sep{height:12px}
+  #status-bar{font-size:11px;padding:3px 10px;min-height:22px}
+  #action-btn{min-height:50px;font-size:18px;border-radius:13px}
+  #bowl-controls{padding:6px;gap:5px}
+  .btype{padding:6px 2px;font-size:10px}
+  .btype small{font-size:8px}
+  .react-btn{height:28px;font-size:14px}
+  .overlay{padding:10px}
+  .panel,.team-panel{padding:13px;border-radius:18px;gap:8px;max-height:94dvh}
+  .panel-head h2{font-size:19px}
+  .text-input{height:38px;font-size:13px;padding:0 10px}
+  .kit-swatch{width:28px;height:28px}
+  .pool-grid{gap:4px;max-height:36dvh}
+  .pool-card{padding:6px 6px;font-size:11px}
+  .pool-card .prole{font-size:8.5px;padding:2px 4px}
+  .squad-list{max-height:38dvh}
+  .btn{height:44px;font-size:14px}
+  .hero-title{font-size:32px}
+  .brand-badge{width:56px;height:56px;font-size:30px}
+  .home-btn{height:50px;font-size:17px}
+}
+@media (max-width:360px){
+  .pool-grid{grid-template-columns:1fr}
+  .sb-val{font-size:15px}
+  #players-strip{font-size:9px}
+}
