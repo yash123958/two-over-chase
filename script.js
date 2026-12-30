@@ -1673,21 +1673,27 @@
     }
   }
 
-  // Shared circular stadium geometry — fills mobile screen lushly with balanced pitch proportions!
+  // Shared full-screen square/rounded-rectangle stadium ground (red-blue perimeter + balanced pitch!)
   function getGroundGeom(W, H) {
     const m = W / 2;
     const ms = Math.min(1.08, Math.max(0.76, W / 390));
     const standH = H * 0.055;
     const playTop = Math.max(standH + 10, H * (W < 520 ? 0.17 : 0.165));
     const playBot = H * (W < 520 ? 0.875 : 0.87);
-    const bCenterY = (playTop + playBot) / 2;
-    const bRx = W * 0.485;
-    const bRy = Math.min((playBot - playTop) * 0.495, W * 0.78);
+    const bPad = Math.max(10, Math.round(W * 0.028));
+    const bLeft = bPad;
+    const bTop = playTop + 2;
+    const bW = W - bPad * 2;
+    const bH = (playBot + 4) - bTop;
+    const bRad = Math.min(bW * 0.11, bH * 0.075);
+    const bCenterY = bTop + bH / 2;
+    const bRx = bW / 2;
+    const bRy = bH / 2;
     const hitY = bCenterY + bRy * 0.48;
     const bowlerRelY = bCenterY - bRy * 0.48;
     const topCreaseY = bowlerRelY + 6;
     const pitchW = Math.min(126, bRx * 0.50);
-    return { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
+    return { m, ms, standH, playTop, playBot, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
   }
 
   function pointInBoundary(angle, distRatio) {
@@ -2495,7 +2501,7 @@
     bgCanvas.width = bw; bgCanvas.height = bh;
     const b = bgCtx;
     b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
-    const { m, ms, standH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+    const { m, ms, standH, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
 
     // 1. Full-screen lush mowed stadium turf (fills entire viewport edge-to-edge — NO empty dark borders!)
     const stripes = 11;
@@ -2536,33 +2542,31 @@
       b.beginPath(); b.arc(W * lx, standH * 0.3, 4.2, 0, Math.PI * 2); b.fill();
     });
 
-    // 3. Bold Red & Blue boundary line/cushions wrapping the full ground + crisp white rope + 30-yard circle
-    b.strokeStyle = 'rgba(4,12,24,0.68)';
+    // 3. Full square/rounded-rectangle ground boundary with bold Red & Blue alternating line + white inner rope
+    b.save();
+    b.strokeStyle = 'rgba(4,12,24,0.72)';
     b.lineWidth = 13;
-    b.beginPath(); b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, 0, Math.PI * 2); b.stroke();
-    const segs = 24;
-    for (let s = 0; s < segs; s++) {
-      const a0 = (s / segs) * Math.PI * 2;
-      const a1 = ((s + 0.92) / segs) * Math.PI * 2;
-      b.strokeStyle = s % 2 === 0 ? '#ef4444' : '#2563eb';
-      b.globalAlpha = 0.96;
-      b.lineWidth = 7.5;
-      b.beginPath();
-      b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, a0, a1);
-      b.stroke();
-      // Tiny crisp white seam between red and blue boundary cushions
-      b.strokeStyle = 'rgba(255,255,255,0.85)';
-      b.lineWidth = 7.5;
-      b.beginPath();
-      b.ellipse(m, bCenterY, bRx + 2, bRy + 2, 0, a1, ((s + 1) / segs) * Math.PI * 2);
-      b.stroke();
-    }
-    b.globalAlpha = 1;
-    // Crisp white inner boundary rope right beside the red-blue line
+    b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
+
+    // Base bold red band around the entire square ground
+    b.strokeStyle = '#ef4444';
+    b.lineWidth = 8;
+    b.lineCap = 'butt';
+    b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
+
+    // Crisp alternating blue dashed segments over red = razor-sharp red & blue boundary line on all 4 sides & corners!
+    b.strokeStyle = '#2563eb';
+    b.lineWidth = 8;
+    b.setLineDash([28, 28]);
+    b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
+    b.setLineDash([]);
+
+    // Crisp white inner boundary rope right inside the red-blue line
     b.strokeStyle = 'rgba(255,255,255,0.95)';
     b.lineWidth = 3.2;
-    b.beginPath(); b.ellipse(m, bCenterY, bRx - 5, bRy - 5, 0, 0, Math.PI * 2); b.stroke();
-    b.save();
+    b.beginPath(); b.roundRect(bLeft + 6, bTop + 6, bW - 12, bH - 12, Math.max(4, bRad - 5)); b.stroke();
+
+    // Inner dashed 30-yard fielding circle
     b.strokeStyle = 'rgba(255,255,255,0.42)';
     b.lineWidth = 1.6;
     b.setLineDash([7, 7]);
