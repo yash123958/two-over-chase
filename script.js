@@ -1694,10 +1694,10 @@
     const bCenterY = bTop + bH / 2;
     const bRx = bW / 2;
     const bRy = bH / 2;
-    const hitY = bCenterY + bRy * 0.46;
-    const bowlerRelY = bCenterY - bRy * 0.46;
+    const hitY = bCenterY + bRy * 0.38;
+    const bowlerRelY = bCenterY - bRy * 0.38;
     const topCreaseY = bowlerRelY + 6;
-    const pitchW = Math.min(94, W * 0.245);
+    const pitchW = Math.min(112, W * 0.29);
     return { m, ms, standH, playTop, playBot, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
   }
 
@@ -2790,23 +2790,26 @@
     const botPW = pitchW;
     const nearStumpsY = hitY + bRy * 0.16;
     const wkY = hitY + bRy * 0.25;
-    const wkX = m - 30 * ms;
+    const wkX = m - pitchW * 0.28;
 
     // --- COMPUTE DYNAMIC CAMERA TARGET ---
-    // Home = tight zoom so ONLY the big, bold pitch & immediate grass fill the viewport cleanly!
+    // Home = EXACT tight pitch crop (bowler + far 30-yd arc -> pitch -> WK + near 30-yd arc);
+    // rest of the outfield & red-blue boundary is revealed smoothly ONLY by the ball camera!
     const playCenterY = (playTop + playBot) / 2;
-    const pitchTopY = bowlerRelY - 46 * ms;
-    const pitchBotY = wkY + 20 * ms;
+    const pTopY = bowlerRelY - bRy * 0.13;
+    const pBotY = hitY + bRy * 0.27;
+    const pitchTopY = pTopY - 36 * ms;
+    const pitchBotY = pBotY + 18 * ms;
     const pitchSpanY = pitchBotY - pitchTopY;
     const homeX = m;
     const homeY = (pitchTopY + pitchBotY) / 2;
-    const homeZoom = Math.min(1.22, Math.max(1.06, ((playBot - playTop) / pitchSpanY) * 0.88));
+    const zoomX = W / (pitchW * 2.55);
+    const zoomY = (playBot - playTop) / pitchSpanY;
+    const homeZoom = Math.min(2.2, Math.max(1.22, Math.min(zoomX, zoomY)));
 
-    // Idle/match-end shows the full ground with the red-blue boundary; live play zooms tightly onto the pitch!
-    const showFullGround = !shot && !runPlay && (state === 'idle' || state === 'gameover' || state === 'innings');
-    let camTx = showFullGround ? m : homeX;
-    let camTy = showFullGround ? playCenterY : homeY;
-    let camTZoom = showFullGround ? 1.0 : homeZoom;
+    let camTx = homeX;
+    let camTy = homeY;
+    let camTZoom = homeZoom;
     let isFollowing = false;
 
     if (runPlay && state === 'running') {
@@ -2997,12 +3000,12 @@
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(m - 30 * ms, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
+    drawPerson(wkX, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
 
     // Compute live Striker & Runner (Non-Striker) positions cleanly beside the pitch creases!
     const botCreaseY = hitY + 12 * ms;
-    let batX = m + pitchW * 0.50 + 6 * ms, batY = botCreaseY, batRun = 0, batScale = 0.94 * ms;
-    let runX = m + pitchW * 0.44 + 4 * ms, runY = topCreaseY + 6 * ms, runRun = 0, runScale = 0.78 * ms;
+    let batX = m + pitchW * 0.44 + 4 * ms, batY = botCreaseY, batRun = 0, batScale = 0.94 * ms;
+    let runX = m + pitchW * 0.36 + 2 * ms, runY = topCreaseY + 6 * ms, runRun = 0, runScale = 0.78 * ms;
     let batIsRunning = false;
 
     if (runPlay && state === 'running') {
@@ -3132,7 +3135,7 @@
     // Wooden cricket bat + swing arc blur (hidden while holding down in sprint pose)
     if (!batIsRunning) {
       g.save();
-      g.translate(m + pitchW * 0.30, hitY - 4 * ms);
+      g.translate(m + pitchW * 0.28, hitY - 4 * ms);
       g.scale(0.82 * ms, 0.82 * ms);
       if (isSwinging && swingProg < 0.7) {
         g.save();
