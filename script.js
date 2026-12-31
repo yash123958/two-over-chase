@@ -1770,7 +1770,7 @@
     }
   }
 
-  // Shared full-screen square/rounded-rectangle stadium ground (red-blue perimeter + spacious Cricket Rush proportions!)
+  // Shared REAL-SCALE large stadium ground (huge outfield + red-blue boundary; camera crops tightly to pitch at rest!)
   function getGroundGeom(W, H) {
     const m = W / 2;
     const ms = Math.min(1.04, Math.max(0.74, W / 390));
@@ -1778,19 +1778,40 @@
     const playTop = Math.max(standH + 8, H * (W < 520 ? 0.145 : 0.155));
     const playBot = H * (W < 520 ? 0.845 : 0.86);
     const bPad = Math.max(8, Math.round(W * 0.024));
-    const bLeft = bPad;
-    const bTop = playTop + 2;
-    const bW = W - bPad * 2;
-    const bH = (playBot + 4) - bTop;
-    const bRad = Math.min(bW * 0.11, bH * 0.075);
-    const bCenterY = bTop + bH / 2;
-    const bRx = bW / 2;
-    const bRy = bH / 2;
-    const hitY = bCenterY + bRy * 0.38;
-    const bowlerRelY = bCenterY - bRy * 0.38;
-    const topCreaseY = bowlerRelY + 6;
+    const baseRy = ((playBot + 4) - (playTop + 2)) / 2;
+    const bCenterY = (playTop + 2) + baseRy;
+
+    // Pitch stays fixed to crisp real-life screen proportions
     const pitchW = Math.min(112, W * 0.29);
-    return { m, ms, standH, playTop, playBot, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW };
+    const hitY = bCenterY + baseRy * 0.38;
+    const bowlerRelY = bCenterY - baseRy * 0.38;
+    const topCreaseY = bowlerRelY + 6;
+    const pTop = bowlerRelY - baseRy * 0.13;
+    const pBot = hitY + baseRy * 0.27;
+    const pitchLen = pBot - pTop;
+    const nearStumpsY = hitY + baseRy * 0.16;
+    const wkY = hitY + baseRy * 0.25;
+
+    // MUCH BIGGER realistic outfield (like a real cricket stadium — ~2.5× larger than the screen!)
+    const bRx = Math.round(Math.max(W * 1.18, pitchW * 4.2));
+    const bRy = Math.round(Math.max(H * 0.85, pitchLen * 2.0));
+    const bLeft = m - bRx;
+    const bTop = bCenterY - bRy;
+    const bW = bRx * 2;
+    const bH = bRy * 2;
+    const bRad = Math.min(bW * 0.14, bH * 0.10);
+    const worldPad = 140;
+    const wLeft = bLeft - worldPad;
+    const wTop = bTop - worldPad;
+    const wW = bW + worldPad * 2;
+    const wH = bH + worldPad * 2;
+
+    return {
+      m, ms, standH, playTop, playBot,
+      bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy,
+      wLeft, wTop, wW, wH,
+      hitY, bowlerRelY, topCreaseY, pTop, pBot, nearStumpsY, wkY, pitchW
+    };
   }
 
   function pointInBoundary(angle, distRatio) {
@@ -1810,16 +1831,17 @@
     return [px / W, py / H];
   }
 
+  // Realistic 9-fielder spread across the large stadium (inner 30-yd ring + deep boundary riders!)
   const F_ANGLES = [
-    [1.22, 0.58], // Short Third
-    [2.85, 0.72], // Point
-    [3.42, 0.64], // Cover
-    [3.92, 0.54], // Mid-Off
-    [5.50, 0.54], // Mid-On
-    [6.02, 0.64], // Mid-Wicket
-    [0.29, 0.72], // Square Leg
-    [4.12, 0.84], // Long Off (inside circular rope)
-    [5.30, 0.84]  // Long Leg (inside circular rope)
+    [1.15, 0.34], // Short Third / Slip (inside ring)
+    [2.85, 0.50], // Point (edge of 30-yd ring)
+    [3.42, 0.62], // Deep Cover
+    [3.92, 0.44], // Mid-Off (inside ring)
+    [5.50, 0.44], // Mid-On (inside ring)
+    [6.02, 0.62], // Deep Mid-Wicket
+    [0.29, 0.50], // Square Leg (edge of 30-yd ring)
+    [4.12, 0.84], // Long Off (deep near red-blue boundary)
+    [5.30, 0.84]  // Long On (deep near red-blue boundary)
   ];
 
   function pickCricketShot(dir, loft, isBoundary) {
@@ -2102,7 +2124,7 @@
         oneBounce: isOneBounce,
         bounced1: false,
         bounced2: false,
-        dur: res.runs === 6 ? 980 : (res.runs === 4 && isGrounded) ? 1080 : res.runs === 4 ? 900 : 650,
+        dur: res.runs === 6 ? 1280 : (res.runs === 4 && isGrounded) ? 1480 : res.runs === 4 ? 1220 : 820,
         peak: res.runs === 6 ? 1.55 : isOneBounce ? 0.56 : isGrounded ? 0.18 : res.out === 'catch' ? 0.9 : 0.2
       };
       impactFlash = 1;
@@ -2714,84 +2736,102 @@
   let _bgDirty = true;
 
   function buildStadiumBg(W, H) {
-    const bw = Math.round(W * _dpr), bh = Math.round(H * _dpr);
-    bgCanvas.width = bw; bgCanvas.height = bh;
+    const geom = getGroundGeom(W, H);
+    const { m, ms, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, wLeft, wTop, wW, wH, hitY, bowlerRelY, topCreaseY, pTop, pBot, nearStumpsY, pitchW } = geom;
+    // Bake huge stadium world at 1× logical res so GPU memory stays light & 60fps locked on phones!
+    const bgDpr = 1;
+    bgCanvas.width = Math.max(200, Math.round(wW * bgDpr));
+    bgCanvas.height = Math.max(200, Math.round(wH * bgDpr));
     const b = bgCtx;
-    b.setTransform(_dpr, 0, 0, _dpr, 0, 0);
-    const { m, ms, standH, bLeft, bTop, bW, bH, bRad, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+    b.setTransform(bgDpr, 0, 0, bgDpr, 0, 0);
+    b.translate(-wLeft, -wTop);
 
-    // 1. Cricket Rush emerald checkerboard mowed turf (full-screen edge-to-edge, baked once!)
-    const tile = Math.max(28, Math.round(W / 10));
-    for (let gy = 0, r = 0; gy < H; gy += tile, r++) {
-      for (let gx = 0, c = 0; gx < W; gx += tile, c++) {
-        b.fillStyle = (r + c) % 2 === 0 ? '#1f854b' : '#18723f';
+    // 1. Dark outer stadium stand bowl (outside the red-blue boundary)
+    b.fillStyle = '#071222';
+    b.fillRect(wLeft, wTop, wW, wH);
+
+    // Subtle tiered crowd dots along the outer stadium apron beyond the boundary
+    const crowdCols = ['#94a3b8', '#fde047', '#38bdf8', '#f87171', '#34d399', '#e2e8f0'];
+    let cs = 1337;
+    const crnd = () => { cs = (cs * 16807) % 2147483647; return (cs - 1) / 2147483646; };
+    for (let ring = 0; ring < 3; ring++) {
+      const pad = 28 + ring * 26;
+      const rx = bLeft - pad, ry = bTop - pad, rw = bW + pad * 2, rh = bH + pad * 2;
+      b.strokeStyle = `rgba(255,255,255,${0.06 - ring * 0.015})`;
+      b.lineWidth = 2;
+      b.beginPath(); b.roundRect(rx, ry, rw, rh, bRad + pad * 0.65); b.stroke();
+    }
+    for (let i = 0; i < 260; i++) {
+      const side = i % 4;
+      const d = 22 + crnd() * 88;
+      let dx, dy;
+      if (side === 0) { dx = bLeft - d + crnd() * (bW + d * 2); dy = bTop - d; }
+      else if (side === 1) { dx = bLeft - d + crnd() * (bW + d * 2); dy = bTop + bH + d; }
+      else if (side === 2) { dx = bLeft - d; dy = bTop + crnd() * bH; }
+      else { dx = bLeft + bW + d; dy = bTop + crnd() * bH; }
+      b.fillStyle = crowdCols[i % crowdCols.length];
+      b.globalAlpha = 0.28 + crnd() * 0.42;
+      b.fillRect(dx, dy, 4, 4);
+    }
+    b.globalAlpha = 1;
+
+    // 2. Huge Cricket Rush emerald checkerboard mowed turf inside the big square stadium (+ outer green apron!)
+    const tile = Math.max(46, Math.round(pitchW * 0.48));
+    b.save();
+    b.beginPath();
+    b.roundRect(bLeft - 14, bTop - 14, bW + 28, bH + 28, bRad + 12);
+    b.clip();
+    const startX = Math.floor((bLeft - 14) / tile) * tile;
+    const startY = Math.floor((bTop - 14) / tile) * tile;
+    for (let gy = startY, r = 0; gy < bTop + bH + 20; gy += tile, r++) {
+      for (let gx = startX, col = 0; gx < bLeft + bW + 20; gx += tile, col++) {
+        b.fillStyle = (r + col) % 2 === 0 ? '#1f854b' : '#18723f';
         b.fillRect(gx, gy, tile + 1, tile + 1);
       }
     }
-    // Soft floodlit sheen centered on the ground + darker apron outside the boundary
-    const outGrd = b.createRadialGradient(m, bCenterY - bRy * 0.05, Math.min(bRx, bRy) * 0.14, m, bCenterY, Math.max(bRx, bRy) * 1.18);
-    outGrd.addColorStop(0, 'rgba(134,239,172,0.12)');
-    outGrd.addColorStop(0.55, 'rgba(8,28,16,0.06)');
-    outGrd.addColorStop(0.84, 'rgba(5,18,10,0.30)');
-    outGrd.addColorStop(1, 'rgba(4,12,24,0.56)');
+    // Soft floodlit sheen centered on the pitch + gentle stadium vignette near the deep boundary
+    const outGrd = b.createRadialGradient(m, bCenterY, pitchW * 0.8, m, bCenterY, Math.max(bRx, bRy) * 1.15);
+    outGrd.addColorStop(0, 'rgba(134,239,172,0.14)');
+    outGrd.addColorStop(0.50, 'rgba(8,28,16,0.04)');
+    outGrd.addColorStop(0.84, 'rgba(5,18,10,0.22)');
+    outGrd.addColorStop(1, 'rgba(4,12,24,0.44)');
     b.fillStyle = outGrd;
-    b.fillRect(0, 0, W, H);
+    b.fillRect(bLeft - 16, bTop - 16, bW + 32, bH + 32);
+    b.restore();
 
-    // 2. Top stadium stand & warm floodlights (classic night-match stadium look!)
-    b.fillStyle = '#091426';
-    b.fillRect(0, 0, W, standH);
-    b.strokeStyle = 'rgba(245,185,66,0.4)';
-    b.lineWidth = 2;
-    b.beginPath(); b.moveTo(0, standH); b.lineTo(W, standH); b.stroke();
-    [0.08, 0.92].forEach(lx => {
-      const lg = b.createRadialGradient(W * lx, standH * 0.3, 2, W * lx, standH * 0.3, W * 0.42);
-      lg.addColorStop(0, 'rgba(255,250,220,0.42)');
-      lg.addColorStop(0.25, 'rgba(255,244,185,0.10)');
-      lg.addColorStop(1, 'rgba(255,244,185,0)');
-      b.fillStyle = lg;
-      b.fillRect(0, 0, W, H * 0.45);
-      b.fillStyle = '#fff9db';
-      b.beginPath(); b.arc(W * lx, standH * 0.3, 4.2, 0, Math.PI * 2); b.fill();
-    });
-
-    // 3. Full square/rounded-rectangle ground boundary with bold Red & Blue alternating line + white inner rope
+    // 3. Bold Red & Blue alternating boundary cushions wrapping the HUGE square ground + crisp white inner rope
     b.save();
-    b.strokeStyle = 'rgba(4,12,24,0.72)';
-    b.lineWidth = 13;
+    b.strokeStyle = 'rgba(4,12,24,0.78)';
+    b.lineWidth = 18;
     b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
 
-    // Base bold red band around the entire square ground
     b.strokeStyle = '#ef4444';
-    b.lineWidth = 8;
+    b.lineWidth = 11;
     b.lineCap = 'butt';
     b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
 
-    // Crisp alternating blue dashed segments over red = razor-sharp red & blue boundary line on all 4 sides & corners!
     b.strokeStyle = '#2563eb';
-    b.lineWidth = 8;
-    b.setLineDash([28, 28]);
+    b.lineWidth = 11;
+    b.setLineDash([40, 40]);
     b.beginPath(); b.roundRect(bLeft, bTop, bW, bH, bRad); b.stroke();
     b.setLineDash([]);
 
     // Crisp white inner boundary rope right inside the red-blue line
     b.strokeStyle = 'rgba(255,255,255,0.95)';
-    b.lineWidth = 3.2;
-    b.beginPath(); b.roundRect(bLeft + 6, bTop + 6, bW - 12, bH - 12, Math.max(4, bRad - 5)); b.stroke();
+    b.lineWidth = 4.0;
+    b.beginPath(); b.roundRect(bLeft + 9, bTop + 9, bW - 18, bH - 18, Math.max(8, bRad - 8)); b.stroke();
 
-    // Inner dashed 30-yard fielding circle (crisp Cricket Rush style!)
+    // Realistic inner dashed 30-yard fielding circle (now truly wraps around the pitch!)
     b.strokeStyle = 'rgba(255,255,255,0.52)';
-    b.lineWidth = 1.7;
-    b.setLineDash([7, 7]);
-    b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.62, bRy * 0.62, 0, 0, Math.PI * 2); b.stroke();
+    b.lineWidth = 2.0;
+    b.setLineDash([9, 9]);
+    b.beginPath(); b.ellipse(m, bCenterY, bRx * 0.48, bRy * 0.44, 0, 0, Math.PI * 2); b.stroke();
     b.restore();
 
-    // 5. Cricket Rush-style uniform RECTANGULAR clay pitch + block scuffs + wide-guideline crease boxes!
+    // 4. Cricket Rush-style uniform RECTANGULAR clay pitch + block scuffs + wide-guideline crease boxes!
     const pW = pitchW;
     const pL = m - pW / 2;
-    const pTop = bowlerRelY - bRy * 0.13;
-    const pBot = hitY + bRy * 0.27;
     const pH = pBot - pTop;
-    const nearStumpsY = hitY + bRy * 0.16;
     const farStumpsY = bowlerRelY - 4 * ms;
 
     // Subtle dark shaded edge under the pitch rectangle
@@ -2884,20 +2924,16 @@
     if (_bgDirty) buildStadiumBg(W, H);
     g.setTransform(_dpr, 0, 0, _dpr, 0, 0);
 
-    const { m, ms, standH, playTop, playBot, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pitchW } = getGroundGeom(W, H);
+    const { m, ms, standH, playTop, playBot, bLeft, bTop, bW, bH, wLeft, wTop, wW, wH, bCenterY, bRx, bRy, hitY, bowlerRelY, topCreaseY, pTop, pBot, nearStumpsY, wkY, pitchW } = getGroundGeom(W, H);
     const botPW = pitchW;
-    const nearStumpsY = hitY + bRy * 0.16;
-    const wkY = hitY + bRy * 0.25;
     const wkX = m - pitchW * 0.28;
 
     // --- COMPUTE DYNAMIC CAMERA TARGET ---
-    // Home = EXACT tight pitch crop (bowler + far 30-yd arc -> pitch -> WK + near 30-yd arc);
-    // rest of the outfield & red-blue boundary is revealed smoothly ONLY by the ball camera!
+    // Home = EXACT tight pitch crop (bowler + far pitch -> WK);
+    // rest of the HUGE real-scale outfield & red-blue boundary is revealed smoothly ONLY by the ball camera!
     const playCenterY = (playTop + playBot) / 2;
-    const pTopY = bowlerRelY - bRy * 0.13;
-    const pBotY = hitY + bRy * 0.27;
-    const pitchTopY = pTopY - 36 * ms;
-    const pitchBotY = pBotY + 18 * ms;
+    const pitchTopY = pTop - 36 * ms;
+    const pitchBotY = pBot + 18 * ms;
     const pitchSpanY = pitchBotY - pitchTopY;
     const homeX = m;
     const homeY = (pitchTopY + pitchBotY) / 2;
@@ -2918,9 +2954,9 @@
         const ease = 1 - Math.pow(1 - bk, 1.7);
         const bx = m + (rp.to[0] * W - m) * ease;
         const by = hitY + (rp.to[1] * H - hitY) * ease;
-        camTx = m + (bx - m) * 0.80;
-        camTy = homeY + (by - homeY) * 0.80;
-        camTZoom = 1.18; // crisp view of running fielder + ball + circular rope!
+        camTx = m + (bx - m) * 0.90;
+        camTy = homeY + (by - homeY) * 0.90;
+        camTZoom = 1.06; // sweeping broadcast follow across the huge outfield!
       } else if (rp.phase === 'throw') {
         const tp = Math.min(1, (now - rp.throwT0) / rp.throwDur);
         const fx0 = rp.to[0] * W, fy0 = rp.to[1] * H;
@@ -2928,9 +2964,9 @@
         const tgtY = rp.throwTarget === 'stumps' ? nearStumpsY : wkY;
         const bx = fx0 + (tgtX - fx0) * tp;
         const by = fy0 + (tgtY - fy0) * tp;
-        camTx = m + (bx - m) * 0.65;
-        camTy = homeY + (by - homeY) * 0.65;
-        camTZoom = 1.18 + (homeZoom - 1.18) * tp; // smoothly zoom right back onto pitch/WK/stumps!
+        camTx = m + (bx - m) * 0.72;
+        camTy = homeY + (by - homeY) * 0.72;
+        camTZoom = 1.06 + (homeZoom - 1.06) * tp; // smoothly zoom back into the tight pitch crop!
       } else if (rp.phase === 'settle') {
         camTx = m;
         camTy = nearStumpsY - 12 * ms;
@@ -2938,19 +2974,19 @@
       }
     } else if (shot) {
       const k = Math.min(1, (now - shot.t) / shot.dur);
-      const ease = 1 - Math.pow(1 - k, 1.5);
+      const ease = shot.grounded ? (1 - Math.pow(1 - k, 1.28)) : (1 - Math.pow(1 - k, 1.5));
       const sx = m + (shot.to[0] * W - m) * ease;
       const sy = hitY + (shot.to[1] * H - hitY) * ease;
       isFollowing = true;
-      if (k < 0.85) {
-        camTx = m + (sx - m) * 0.78;
-        camTy = homeY + (sy - homeY) * 0.78;
-        camTZoom = shot.runs === 6 ? 1.02 : (shot.runs === 4 && shot.grounded) ? 1.20 : shot.runs === 4 ? 1.12 : 1.24;
+      if (k < 0.88) {
+        camTx = m + (sx - m) * 0.92;
+        camTy = homeY + (sy - homeY) * 0.92;
+        camTZoom = shot.runs === 6 ? 0.92 : (shot.runs === 4 && shot.grounded) ? 1.12 : shot.runs === 4 ? 1.04 : 1.14;
       } else {
-        // Hold briefly near the boundary / catch then glide back
-        camTx = m + (sx - m) * 0.55;
-        camTy = homeY + (sy - homeY) * 0.55;
-        camTZoom = shot.grounded ? 1.16 : 1.12;
+        // Hold briefly near the red-blue boundary / catch then glide back
+        camTx = m + (sx - m) * 0.82;
+        camTy = homeY + (sy - homeY) * 0.82;
+        camTZoom = shot.grounded ? 1.08 : 1.00;
       }
     }
 
@@ -2963,8 +2999,8 @@
       cam.zoom += (camTZoom - cam.zoom) * lerpAmt;
     }
 
-    // Lush dark stadium turf fills any edge seamlessly when camera pans near the boundary
-    g.fillStyle = '#0c2a16';
+    // Dark stadium stand surround fills any extreme edge during huge SIXes
+    g.fillStyle = '#071222';
     g.fillRect(0, 0, W, H);
 
     // --- ENTER WORLD CAMERA TRANSFORM ---
@@ -2973,18 +3009,18 @@
     g.scale(cam.zoom, cam.zoom);
     g.translate(-cam.x, -cam.y);
 
-    // Blit pre-rendered stadium background in ONE ultra-fast GPU call!
-    g.drawImage(bgCanvas, 0, 0, W, H);
+    // Blit pre-rendered HUGE real-scale stadium world in ONE ultra-fast GPU call!
+    g.drawImage(bgCanvas, wLeft, wTop, wW, wH);
 
-    // Subtle animated crowd wave on top stand
+    // Subtle animated crowd wave along the upper outer stadium rim
     crowdBoost = Math.max(0, crowdBoost - dt * 0.9);
     const crowdCols = ['#94a3b8', '#fde047', '#38bdf8', '#f87171', '#34d399', '#e2e8f0'];
-    for (let i = 0; i < 32; i++) {
-      const cx = (i + 0.5) * (W / 32);
-      const wave = Math.sin(now * 0.008 + i * 0.8) * (1.2 + crowdBoost * 4.5);
+    for (let i = 0; i < 36; i++) {
+      const cx = bLeft + (i + 0.5) * (bW / 36);
+      const wave = Math.sin(now * 0.008 + i * 0.8) * (1.5 + crowdBoost * 5.5);
       g.fillStyle = crowdCols[i % crowdCols.length];
-      g.globalAlpha = 0.34 + crowdBoost * 0.52;
-      g.fillRect(cx - 1.8, standH * 0.58 + (i % 2) * 7 + wave, 3.6, 3.6);
+      g.globalAlpha = 0.42 + crowdBoost * 0.50;
+      g.fillRect(cx - 2, bTop - 32 + (i % 2) * 10 + wave, 4.5, 4.5);
     }
     g.globalAlpha = 1;
 
@@ -3094,11 +3130,11 @@
 
     // Near stumps (with cartwheel animation on bowled!)
     const fallP = bowledAnim ? Math.min(1, (now - bowledAnim.t) / 480) : 0;
-    drawStumps(m, hitY + bRy * 0.16, 25 * ms, 10.5 * ms, fallP);
+    drawStumps(m, nearStumpsY, 25 * ms, 10.5 * ms, fallP);
 
     // Wicketkeeper behind stumps (rises slightly when catching the return throw!)
     const wkCatching = runPlay && runPlay.phase === 'settle' && !runPlay.isRunOut;
-    drawPerson(wkX, hitY + bRy * 0.25, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
+    drawPerson(wkX, wkY, { shirt: fKitColor, pads: true, wk: true, helmet: false, scale: 0.80 * ms, crouch: !wkCatching, num: 'WK' });
 
     // Compute live Striker & Runner (Non-Striker) positions cleanly beside the pitch creases!
     const botCreaseY = hitY + 12 * ms;
