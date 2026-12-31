@@ -387,8 +387,41 @@
   // ---------- NETWORKING (Server Long-Poll + PeerJS + BroadcastChannel fallback) ----------
   let pollGen = 0;
   let pollCtrl = null;
+  let roomPingId = null;
+  let pendingOnlineMsgs = [];
+  let createRetries = 0;
+  const ICE_CONFIG = {
+    iceCandidatePoolSize: 4,
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478' }
+    ]
+  };
+  function startRoomPing() {
+    stopRoomPing();
+    roomPingId = setInterval(() => {
+      if (room.active && room.transport === 'online' && room.conn && room.conn.open) {
+        try { room.conn.send({ type: 'PING', t: Date.now() }); } catch (e) {}
+      }
+    }, 6000);
+  }
+  function stopRoomPing() {
+    if (roomPingId) { clearInterval(roomPingId); roomPingId = null; }
+  }
+  function flushPendingOnlineMsgs() {
+    if (!room.conn || !room.conn.open || !pendingOnlineMsgs.length) return;
+    const queue = pendingOnlineMsgs;
+    pendingOnlineMsgs = [];
+    for (const msg of queue) {
+      try { room.conn.send(msg); } catch (e) {}
+    }
+  }
   function closeRoomNet() {
     pollGen++;
+    stopRoomPing();
+    pendingOnlineMsgs = [];
     if (pollCtrl) { try { pollCtrl.abort(); } catch (e) {} pollCtrl = null; }
     if (room.es) { try { room.es.close(); } catch (e) {} room.es = null; }
     if (room.conn) { try { room.conn.close(); } catch (e) {} room.conn = null; }
@@ -413,8 +446,16 @@
           setTimeout(() => netSend(msg, attempt + 1), attempt === 0 ? 250 : 600);
         }
       });
-    } else if (room.transport === 'online' && room.conn && room.conn.open) {
-      try { room.conn.send(msg); } catch (e) {}
+    } else if (room.transport === 'online') {
+      if (room.conn && room.conn.open) {
+        try { room.conn.send(msg); }
+        catch (e) {
+          if (attempt < 2 && room.active) setTimeout(() => netSend(msg, attempt + 1), 220);
+        }
+      } else if (msg.type !== 'PING' && msg.type !== 'BYE') {
+        if (pendingOnlineMsgs.length < 16) pendingOnlineMsgs.push(msg);
+        if (attempt < 4 && room.active) setTimeout(() => flushPendingOnlineMsgs(), 300);
+      }
     } else if (room.transport === 'local' && room.bc) {
       try { room.bc.postMessage(Object.assign({ _from: room.isHost ? 'host' : 'guest' }, msg)); } catch (e) {}
     }
@@ -583,21 +624,18 @@
       }
     }
 
-    const hasPeer = await waitForPeerJS(3000);
+    const hasPeer = await waitForPeerJS(8000);
     if (!hasPeer) {
       $('btn-create-room').disabled = false;
       $('btn-create-room').textContent = '✨ Create Room';
       setupLocalHost(code);
-      toast('Offline mode: Local Tabs room ready');
+      toast('Online server blocked — Local Tabs only');
       return;
     }
 
     try {
       room.transport = 'online';
-      const peer = new window.Peer(PEER_PREFIX + code, {
-        debug: 0,
-        config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] }
-      });
+      const peer = new window.Peer(PEER_PREFIX + code, { debug: 0, config: ICE_CONFIG });
       room.peer = peer;
       let opened = false;
       const failTimer = setTimeout(() => {
@@ -606,31 +644,40 @@
           room.peer = null;
           $('btn-create-room').disabled = false;
           $('btn-create-room').textContent = '✨ Create Room';
-          setupLocalHost(code);
-          toast('Using Local Tabs fallback');
+          showRoomErr('room-err', 'Could not reach online room server. Check internet & retry.');
+          room.active = false;
         }
-      }, 6500);
+      }, 10500);
 
       peer.on('open', () => {
         opened = true;
+        createRetries = 0;
         clearTimeout(failTimer);
         $('btn-create-room').disabled = false;
         $('btn-create-room').textContent = '✨ Create Room';
         showLobby();
       });
 
+      peer.on('disconnected', () => {
+        if (room.active && !peer.destroyed) {
+          try { peer.reconnect(); } catch (e) {}
+        }
+      });
+
       peer.on('connection', conn => {
-        if (room.conn && room.conn.open) {
+        if (room.conn && room.conn.open && room.connected) {
           conn.on('open', () => { conn.send({ type: 'FULL' }); setTimeout(() => conn.close(), 300); });
           return;
         }
         room.conn = conn;
         conn.on('open', () => {
-          conn.send({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
+          flushPendingOnlineMsgs();
+          startRoomPing();
+          try { conn.send({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam }); } catch (e) {}
         });
         conn.on('data', data => handleNetMsg(data));
-        conn.on('close', () => handleOpponentLeft());
-        conn.on('error', () => handleOpponentLeft());
+        conn.on('close', () => { stopRoomPing(); handleOpponentLeft(); });
+        conn.on('error', () => { stopRoomPing(); handleOpponentLeft(); });
       });
 
       peer.on('error', err => {
@@ -640,20 +687,22 @@
           room.peer = null;
           $('btn-create-room').disabled = false;
           $('btn-create-room').textContent = '✨ Create Room';
-          if (err && err.type === 'unavailable-id') {
+          if (err && err.type === 'unavailable-id' && createRetries < 3) {
+            createRetries++;
             createRoom();
             return;
           }
-          setupLocalHost(code);
-          toast('Switched to Local Tabs mode');
-        } else {
+          room.active = false;
+          showRoomErr('room-err', `Online room error (${(err && err.type) || 'network'}). Please retry.`);
+        } else if (err && err.type !== 'peer-unavailable') {
           showRoomErr('lobby-err', 'Connection issue: ' + (err.type || 'network error'));
         }
       });
     } catch (e) {
       $('btn-create-room').disabled = false;
       $('btn-create-room').textContent = '✨ Create Room';
-      setupLocalHost(code);
+      room.active = false;
+      showRoomErr('room-err', 'Could not start online room. Check internet & retry.');
     }
   }
 
@@ -710,7 +759,7 @@
       }
     }
 
-    const hasPeer = await waitForPeerJS(3000);
+    const hasPeer = await waitForPeerJS(8000);
     if (!hasPeer) {
       setupLocalJoin(raw);
       return;
@@ -718,41 +767,69 @@
 
     try {
       room.transport = 'online';
-      const peer = new window.Peer(undefined, {
-        debug: 0,
-        config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }] }
-      });
+      const peer = new window.Peer(undefined, { debug: 0, config: ICE_CONFIG });
       room.peer = peer;
       let settled = false;
+      let helloRetry = null;
+      const clearJoinTimers = () => {
+        if (helloRetry) { clearInterval(helloRetry); helloRetry = null; }
+        clearTimeout(timer);
+      };
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
+          clearJoinTimers();
           try { peer.destroy(); } catch (e) {}
           room.peer = null;
-          setupLocalJoin(raw);
+          room.active = false;
+          showRoomErr('room-err', `Could not connect to room ${raw}. Ask host to keep lobby open or both join Wi-Fi.`);
+          $('btn-join-room').disabled = false;
+          $('btn-join-room').textContent = '🚀 Join Room';
         }
-      }, 7500);
+      }, 12000);
+
+      peer.on('disconnected', () => {
+        if (room.active && !peer.destroyed) {
+          try { peer.reconnect(); } catch (e) {}
+        }
+      });
 
       peer.on('open', () => {
-        const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
+        const conn = peer.connect(PEER_PREFIX + raw, { reliable: true, serialization: 'json' });
         room.conn = conn;
+        const sendHello = () => {
+          if (conn && conn.open && !room.connected) {
+            try { conn.send({ type: 'HELLO', name: room.myName, team: myTeam }); } catch (e) {}
+          }
+        };
         conn.on('open', () => {
-          conn.send({ type: 'HELLO', name: room.myName, team: myTeam });
+          flushPendingOnlineMsgs();
+          startRoomPing();
+          sendHello();
+          let tries = 0;
+          helloRetry = setInterval(() => {
+            tries++;
+            if (room.connected || tries >= 5 || !room.active) { clearInterval(helloRetry); helloRetry = null; return; }
+            sendHello();
+          }, 800);
         });
         conn.on('data', data => {
           if (data && data.type === 'WELCOME') {
             if (room.connected) return;
-            settled = true; clearTimeout(timer);
+            settled = true; clearJoinTimers();
             room.connected = true;
             room.oppName = sanitizeName(data.name);
             room.cfg = data.cfg || room.cfg;
             if (data.team) oppTeam = sanitizeTeam(data.team);
+            // Make sure host definitely has our HELLO/team too
+            try { conn.send({ type: 'HELLO', name: room.myName, team: myTeam }); } catch (e) {}
             $('btn-join-room').disabled = false;
             $('btn-join-room').textContent = '🚀 Join Room';
             onJoinedLobby();
           } else if (data && data.type === 'FULL') {
-            settled = true; clearTimeout(timer);
+            settled = true; clearJoinTimers();
             closeRoomNet();
+            room.active = false;
             showRoomErr('room-err', 'That room is already full.');
             $('btn-join-room').disabled = false;
             $('btn-join-room').textContent = '🚀 Join Room';
@@ -761,11 +838,12 @@
           }
         });
         conn.on('close', () => {
+          stopRoomPing();
           if (settled) handleOpponentLeft();
         });
         conn.on('error', () => {
           if (!settled) {
-            settled = true; clearTimeout(timer);
+            settled = true; clearJoinTimers();
             try { peer.destroy(); } catch (e) {}
             room.peer = null;
             setupLocalJoin(raw);
@@ -775,14 +853,15 @@
 
       peer.on('error', err => {
         if (!settled) {
-          settled = true; clearTimeout(timer);
+          settled = true; clearJoinTimers();
           try { peer.destroy(); } catch (e) {}
           room.peer = null;
           if (err && err.type === 'peer-unavailable') {
-            // Try local BroadcastChannel briefly before failing
+            // Try local BroadcastChannel briefly in case same-device tabs
             setupLocalJoin(raw);
           } else {
-            showRoomErr('room-err', 'Could not reach room server. Check internet.');
+            room.active = false;
+            showRoomErr('room-err', `Could not reach room server (${(err && err.type) || 'network'}). Check internet.`);
             $('btn-join-room').disabled = false;
             $('btn-join-room').textContent = '🚀 Join Room';
           }
@@ -796,13 +875,17 @@
   function handleNetMsg(m) {
     if (!m || !m.type) return;
     switch (m.type) {
+      case 'PING':
+        break;
       case 'HELLO':
-        if (room.isHost && !room.connected) {
-          room.connected = true;
-          room.oppName = sanitizeName(m.name);
+        if (room.isHost) {
           if (m.team) oppTeam = sanitizeTeam(m.team);
-          netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
-          onOpponentJoined();
+          if (!room.connected) {
+            room.connected = true;
+            room.oppName = sanitizeName(m.name);
+            netSend({ type: 'WELCOME', name: room.myName, cfg: room.cfg, team: myTeam });
+            onOpponentJoined();
+          }
         }
         break;
       case 'WELCOME':
@@ -1581,6 +1664,7 @@
     const seq = ++delivSeq;
     const msg = {
       type: 'BOWL',
+      inn,
       dType: type,
       line,
       swing: spec.swing * swingDir,
@@ -1604,6 +1688,14 @@
   }
 
   function receiveDelivery(m) {
+    // Handle Innings-2 Ball 1 arriving slightly before our innings-break timer completes!
+    if (mode === 'room' && typeof m.inn === 'number') {
+      if (m.inn === 2 && state === 'innings') {
+        startInnings2();
+      } else if (m.inn < inn) {
+        return; // ignore stale delivery from previous innings
+      }
+    }
     // Prevent duplicate/stale deliveries and cancel any leftover Ball N-1 transition timer!
     if (mode === 'room' && typeof m.seq === 'number') {
       if (m.seq <= lastReceivedBowlSeq) return;
@@ -1888,7 +1980,7 @@
       }
     }
 
-    if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT' }, res));
+    if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT', inn }, res));
     applyBallResult(res, true);
   }
 
@@ -1965,7 +2057,7 @@
       fromRun: true
     };
     runPlay = null;
-    if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT' }, res));
+    if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT', inn }, res));
     applyBallResult(res, true);
   }
 
@@ -1979,7 +2071,9 @@
   }
 
   function applyBallResult(res, localBat) {
-    if (state === 'gameover' || state === 'innings') return;
+    if (state === 'gameover') return;
+    if (mode === 'room' && typeof res.inn === 'number' && res.inn < inn) return;
+    if (state === 'innings') return;
     if (typeof res.seq === 'number') {
       if (res.seq === lastResultSeq) return; // ignore duplicate
       if (res.seq < lastResultSeq) return;   // ignore stale
@@ -2116,7 +2210,7 @@
 
   function finishInnings(won) {
     stopBowlerTimer();
-    const snap = { name: battingTeam().code, runs, wk, balls, fours: boundaries.f, sixes: boundaries.s };
+    const snap = { name: battingTeam().code, player: batterName(), runs, wk, balls, fours: boundaries.f, sixes: boundaries.s };
 
     if (mode === 'solo') {
       state = 'gameover';
@@ -2190,7 +2284,7 @@
     const p2Won = p2Stats.runs > p1Stats.runs;
     const winner = tie ? null : (p2Won ? p2Stats : p1Stats);
     const margin = Math.abs(p2Stats.runs - p1Stats.runs);
-    const iWonRoom = winner && winner.name === room.myName;
+    const iWonRoom = winner && winner.player === room.myName;
     if (iWonRoom) sfx.win();
 
     $('sum-icon').textContent = tie ? '🤝' : (iWonRoom ? '🏆' : '🥈');
@@ -2236,6 +2330,10 @@
   function startInnings2() {
     clearTimers();
     inn = 2;
+    delivSeq = 0;
+    lastReceivedBowlSeq = -1;
+    lastResultSeq = -1;
+    lastMissedSeq = -1;
     $('summary-overlay').hidden = true;
     resetInningsVars();
     enterNextBall();
@@ -3217,7 +3315,7 @@
           if (lastMissedSeq !== deliv.seq) {
             lastMissedSeq = deliv.seq;
             const res = buildMissResult('No shot', deliv.seq);
-            if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT' }, res));
+            if (mode === 'room') netSend(Object.assign({ type: 'BALL_RESULT', inn }, res));
             applyBallResult(res, true);
           }
         } else if (!waitingResult && now - deliv.t0 > deliv.dur + 420) {
@@ -3226,7 +3324,7 @@
         } else if (now - deliv.t0 > deliv.dur + 9500 && lastResultSeq < deliv.seq) {
           // Failsafe: never hang forever if batter lagged out / phone locked mid-ball
           const res = buildMissResult('Timed out', deliv.seq);
-          netSend(Object.assign({ type: 'BALL_RESULT' }, res));
+          netSend(Object.assign({ type: 'BALL_RESULT', inn }, res));
           applyBallResult(res, false);
         }
       }
