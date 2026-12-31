@@ -966,28 +966,28 @@ body{
 
 /* Mobile-specific compact broadcast HUD & comfortable touch layout */
 @media (max-width:520px){
-  #hud-top{gap:4px;padding:max(6px, env(safe-area-inset-top)) 7px 0}
-  #hud-bottom{gap:5px;padding:0 9px max(8px, env(safe-area-inset-bottom))}
-  #header{gap:5px}
-  .icon-btn{width:32px;height:32px;font-size:14px;border-radius:9px}
-  #room-pill{height:32px;font-size:11px;padding:0 9px;border-radius:9px}
-  #scoreboard{padding:4px 6px;border-radius:12px}
-  .sb-label{font-size:9px;letter-spacing:.06em}
-  .sb-val{font-size:17px}
-  .sb-sub{font-size:9px}
-  #players-strip{font-size:9.5px;padding:2px 8px;gap:4px}
-  #balls-row{gap:3px;min-height:20px}
-  .ball-pill{width:20px;height:20px;font-size:10px}
-  .over-sep{height:12px}
-  #status-bar{font-size:11px;padding:3px 10px;min-height:22px}
-  #action-btn{min-height:50px;font-size:18px;border-radius:13px}
-  #bat-controls{padding:4px;gap:5px;border-radius:12px}
-  .sdir,.sloft{min-height:33px;font-size:11px;border-radius:8px}
-  .sloft{min-width:74px;padding:0 8px}
-  #bowl-controls{padding:6px;gap:5px}
-  .btype{padding:6px 2px;font-size:10px}
+  #hud-top{gap:3px;padding:max(4px, env(safe-area-inset-top)) 6px 0}
+  #hud-bottom{gap:4px;padding:0 8px max(6px, env(safe-area-inset-bottom))}
+  #header{gap:4px}
+  .icon-btn{width:28px;height:28px;font-size:13px;border-radius:8px}
+  #room-pill{height:28px;font-size:10.5px;padding:0 8px;border-radius:8px}
+  #scoreboard{padding:3px 6px;border-radius:10px;background:rgba(10,22,38,.74)}
+  .sb-label{font-size:8.5px;letter-spacing:.05em}
+  .sb-val{font-size:16px}
+  .sb-sub{font-size:8.5px}
+  #players-strip{font-size:9px;padding:2px 7px;gap:4px;background:rgba(10,22,38,.66)}
+  #balls-row{gap:3px;min-height:18px}
+  .ball-pill{width:18px;height:18px;font-size:9.5px}
+  .over-sep{height:11px}
+  #status-bar{font-size:10.5px;padding:2px 9px;min-height:19px}
+  #action-btn{min-height:46px;font-size:17px;border-radius:12px}
+  #bat-controls{padding:3px;gap:4px;border-radius:11px}
+  .sdir,.sloft{min-height:31px;font-size:10.5px;border-radius:8px}
+  .sloft{min-width:72px;padding:0 7px}
+  #bowl-controls{padding:5px;gap:4px}
+  .btype{padding:5px 2px;font-size:10px}
   .btype small{font-size:8px}
-  .react-btn{height:28px;font-size:14px}
+  .react-btn{height:26px;font-size:13px}
   .overlay{padding:10px}
   .panel,.team-panel{padding:13px;border-radius:18px;gap:8px;max-height:94dvh}
   .panel-head h2{font-size:19px}
